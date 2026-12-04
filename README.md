@@ -70,3 +70,4 @@ src/era/scoring.py     Brier, baselines, leakage split, disagreement terciles
   the base-rate baseline is hard to beat. Report Brier skill against it, not raw accuracy.
 - The 8-K press release is a proxy for earnings-call transcripts.
 - Training cutoffs are as documented by providers; models may have seen some later data.
+# AI-agent-M-A-
