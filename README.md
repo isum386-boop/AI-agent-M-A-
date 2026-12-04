@@ -1,7 +1,8 @@
 # Equity Research Agents
 
-**Question:** when LLMs (Claude, GPT, DeepSeek) forecast company earnings, does
-*working together* help, and does it help more when the models are *different*?
+**Question:** when LLMs (Claude, GPT, DeepSeek, Qwen) forecast company earnings, does
+*working together* help, and does it help more when the models are *different*? Do models
+from different labs (US vs Chinese, closed vs open weights) have different blind spots?
 
 ## Design: a 2x2 experiment
 
@@ -27,6 +28,32 @@ How the group changed its mind (`era score` → `debate`):
 - **by model:** who revises most, and whether revising helps
 - **memorisation:** each model's round-0 accuracy before vs after its training cutoff
 
+## Different labs, different blind spots?
+
+| Model | Lab based in | Weights |
+|---|---|---|
+| Claude | US | closed |
+| GPT | US | closed |
+| DeepSeek | CN | open (via a Western host) |
+| Qwen | CN | open (via a Western host) |
+
+**`era errors <run>`** (no API calls): for every pair of models answering alone, the
+**shared error correlation**: on tasks with the same outcome, do they lean the same way?
+Near 1 = same blind spots, so averaging gains little. It then compares same-group pairs
+with cross-group pairs, by lab location and by weights.
+
+> Why not plain error correlation? Each error is forecast − outcome, so every model's error
+> contains the same outcome term. In testing, independent *random* models showed 0.9 raw
+> error correlation. The shared measure removes the outcome first (random models: ≈ 0).
+
+**`era pairs --models claude gpt deepseek qwen`**: debates every pair (6 pairs) on the same
+tasks, then asks whether pairs with fewer shared blind spots gain more from working together.
+Round 0 is reused from cache, so only the debate rounds cost money.
+
+**Caution:** lab location also differs in model size, training data, cutoff and open/closed
+weights. `era` warns when two labels split the models identically. Describe US vs CN; don't
+claim it causes the gap.
+
 Context, prompt and temperature are identical across all cells. Debate uses about
 (R+1)x the calls, so also run independent setup B with `--samples` set to match (compute-matched control).
 
@@ -44,7 +71,7 @@ Upgrade: with I/B/E/S via WRDS (check Durham library access), switch to "beat co
 ```bash
 uv venv && uv pip install -e ".[dev]"
 cp .env.example .env          # add SEC_USER_AGENT and API keys
-.venv/bin/pytest -q           # 17 tests, offline
+.venv/bin/pytest -q           # 23 tests, offline
 .venv/bin/era download --tickers AAPL MSFT JPM --since 2015-01-01
 .venv/bin/era tasks --tickers AAPL MSFT JPM --start 2018-01-01
 .venv/bin/era run --setup A --models fake --name dry-run --limit 5   # free, offline model
@@ -56,6 +83,8 @@ run the 2x2 on the same tasks:
 era run --setup B --models claude --protocol debate --rounds 2 --name same --limit 20 --budget 5
 era run --setup C --models claude gpt deepseek --protocol debate --rounds 2 --name diverse --limit 20 --budget 5
 era compare --same results/same --diverse results/diverse
+era errors results/diverse
+era pairs --models claude gpt deepseek qwen --rounds 2 --limit 20 --budget 10
 ```
 Omit `--tickers` to use the 50-stock `universe.txt`.
 
@@ -68,12 +97,14 @@ src/era/llm.py         one interface for all models: cache, log, budget guard
 src/era/agents.py      single analyst agent (week 4: add specialists here)
 src/era/experiment.py  setups A / B / C; independent and debate protocols
 src/era/scoring.py     Brier, baselines, leakage split, debate analysis, 2x2 comparison
+src/era/diversity.py   shared blind spots between models; pairwise debate comparison
 ```
 
 ## Plan
 - [x] Wk 0–2: repo, data pipeline, point-in-time store, scoring harness, tests
 - [ ] Wk 2: fill `models.toml`; download the full universe; check data quality
 - [x] Debate protocol, herding analysis, 2x2 comparison
+- [x] Qwen; shared-blind-spot analysis; pairwise debates grouped by lab and weights
 - [ ] Wk 3: setup A on ~50 tasks; read 10 rationales by hand; fix the prompt
 - [ ] Wk 4: 2x2 debate pilot (20 tasks); read the debate transcripts in `llm_calls.jsonl`
 - [ ] Wk 5: full 2x2 run, compute-matched control, leakage split
@@ -88,3 +119,5 @@ src/era/scoring.py     Brier, baselines, leakage split, debate analysis, 2x2 com
 - Training cutoffs are as documented by providers; models may have seen some later data.
 - Debate prompt wording is a design choice that can encourage or discourage agreement; report it.
 - Models in debate are anonymised, but they may still recognise each other's writing style.
+- US vs CN is confounded with size, data, cutoff and open/closed weights (see above).
+- Shared blind spots need many tasks: with 28 tasks the 95% range is about ±0.4.

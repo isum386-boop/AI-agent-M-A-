@@ -89,6 +89,49 @@ def cmd_compare(args):
         Path(args.out).write_text(json.dumps(report, indent=2))
 
 
+def _load_rows(run_dir) -> list[dict]:
+    path = Path(run_dir) / "predictions.jsonl"
+    return [json.loads(l) for l in path.read_text().splitlines() if l] if path.exists() else []
+
+
+def cmd_errors(args):
+    from .diversity import error_correlations
+    report = error_correlations(_load_rows(args.run_dir), load_models())
+    print(json.dumps(report, indent=2))
+    (Path(args.run_dir) / "errors.json").write_text(json.dumps(report, indent=2))
+
+
+def cmd_pairs(args):
+    import itertools
+
+    from .diversity import pair_report
+    from .experiment import run_debate
+    from .llm import LLMClient
+    from .store import PointInTimeStore
+    from .tasks import load_tasks
+    models = load_models()
+    unknown = [m for m in args.models if m not in models]
+    if unknown:
+        raise SystemExit(f"Not in models.toml: {unknown}")
+    combos = list(itertools.combinations(args.models, 2))
+    dirs = {(a, b): RESULTS_DIR / f"{args.prefix}-{a}-{b}" for a, b in combos}
+    if not args.report_only:
+        tasks = load_tasks(Path(args.tasks))[: args.limit or None]
+        llm = LLMClient(models, args.budget, RESULTS_DIR / f"{args.prefix}-calls.jsonl")
+        store, hist = PointInTimeStore(), _histories({t.ticker for t in tasks})
+        print(f"{len(combos)} pairs x {len(tasks)} tasks x {args.rounds} rounds, "
+              f"shared budget ${args.budget}")
+        for (a, b), d in dirs.items():
+            print(f"Pair {a} + {b}")
+            llm.log_path = d / "llm_calls.jsonl"
+            run_debate(tasks, [(a, 0), (b, 0)], args.rounds, llm, store, hist,
+                       d / "predictions.jsonl", f"pair:{a}+{b}")
+        print(f"Spent ${llm.spent_usd:.3f}")
+    report = pair_report({k: _load_rows(d) for k, d in dirs.items()}, models)
+    print(json.dumps(report, indent=2))
+    (RESULTS_DIR / f"{args.prefix}-report.json").write_text(json.dumps(report, indent=2))
+
+
 def main(argv=None):
     from dotenv import load_dotenv
     load_dotenv(ROOT / ".env")
@@ -129,6 +172,20 @@ def main(argv=None):
     c.add_argument("--diverse", required=True, help="debate run using setup C")
     c.add_argument("--out")
     c.set_defaults(fn=cmd_compare)
+
+    e = sub.add_parser("errors", help="do the models make the same mistakes? (no API calls)")
+    e.add_argument("run_dir")
+    e.set_defaults(fn=cmd_errors)
+
+    pr = sub.add_parser("pairs", help="debate every pair of models, then compare the pairs")
+    pr.add_argument("--models", nargs="+", required=True)
+    pr.add_argument("--rounds", type=int, default=2)
+    pr.add_argument("--prefix", default="pair")
+    pr.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
+    pr.add_argument("--limit", type=int, default=0)
+    pr.add_argument("--budget", type=float, default=5.0, help="USD cap across ALL pairs")
+    pr.add_argument("--report-only", action="store_true", help="skip running; just report")
+    pr.set_defaults(fn=cmd_pairs)
 
     args = p.parse_args(argv)
     args.fn(args)

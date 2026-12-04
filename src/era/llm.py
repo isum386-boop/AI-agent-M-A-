@@ -66,7 +66,7 @@ class LLMClient:
 
         t0 = time.monotonic()
         if spec.is_fake:
-            text, tin, tout = self.fake_responder(messages, sample_idx), 0, 0
+            text, tin, tout = self.fake_responder(messages, sample_idx, spec.litellm_id), 0, 0
         else:
             import litellm  # imported lazily so tests run without network
             r = litellm.completion(model=spec.litellm_id, messages=messages,
@@ -88,8 +88,9 @@ class LLMClient:
                                 "sample_idx": sample_idx, "messages": messages}) + "\n")
 
 
-def _default_fake(messages: list[dict], sample_idx: int) -> str:
+def _default_fake(messages: list[dict], sample_idx: int, litellm_id: str = "fake") -> str:
     """Deterministic stand-in: a probability derived from the prompt hash."""
-    h = int(hashlib.sha256((messages[-1]["content"] + str(sample_idx)).encode()).hexdigest(), 16)
+    seed = messages[-1]["content"] + str(sample_idx) + litellm_id
+    h = int(hashlib.sha256(seed.encode()).hexdigest(), 16)
     p = 0.3 + (h % 400) / 1000  # 0.30 to 0.70
     return json.dumps({"probability_up": round(p, 3), "rationale": "fake model", "key_evidence": []})

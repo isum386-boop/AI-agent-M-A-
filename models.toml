@@ -4,6 +4,8 @@
 #   litellm_id         exact, pinned model version (check each provider's docs; LiteLLM naming: provider/model)
 #   training_cutoff    the provider's documented training-data cutoff (YYYY-MM-DD). Drives the leakage test.
 #   *_per_mtok         USD per million tokens from the provider's pricing page. Drives the budget guard.
+#   origin / weights   where the lab is based, and open vs closed weights. Used to group models in
+#                      `era errors` and `era pairs`. Describes the models; it does not prove causes.
 #
 # Do not guess cutoffs: if a provider doesn't document one, leave it "" and say so in the write-up.
 
@@ -12,12 +14,16 @@ litellm_id = "anthropic/claude-sonnet-5-5"
 training_cutoff = ""
 input_per_mtok = 0.0
 output_per_mtok = 0.0
+origin = "US"
+weights = "closed"
 
 [models.gpt]
 litellm_id = "openai/FILL-ME"
 training_cutoff = ""
 input_per_mtok = 0.0
 output_per_mtok = 0.0
+origin = "US"
+weights = "closed"
 
 [models.deepseek]
 # Open weights via a Western host, so no data goes to DeepSeek's own endpoints.
@@ -25,8 +31,19 @@ litellm_id = "openrouter/deepseek/FILL-ME"
 training_cutoff = ""
 input_per_mtok = 0.0
 output_per_mtok = 0.0
+origin = "CN"
+weights = "open"
 
-# Offline stand-in for tests and dry runs. Costs nothing, needs no key.
+[models.qwen]
+# Alibaba's open-weight model, via the same Western host as DeepSeek.
+litellm_id = "openrouter/qwen/FILL-ME"
+training_cutoff = ""
+input_per_mtok = 0.0
+output_per_mtok = 0.0
+origin = "CN"
+weights = "open"
+
+# Offline stand-ins for tests and dry runs. Cost nothing, need no key.
 [models.fake]
 litellm_id = "fake"
 training_cutoff = ""
