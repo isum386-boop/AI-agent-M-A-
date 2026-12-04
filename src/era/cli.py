@@ -48,7 +48,7 @@ def cmd_tasks(args):
 
 
 def cmd_run(args):
-    from .experiment import make_setup, run
+    from .experiment import make_setup, run, run_debate
     from .llm import LLMClient
     from .store import PointInTimeStore
     from .tasks import load_tasks
@@ -57,9 +57,15 @@ def cmd_run(args):
     members = make_setup(args.setup, args.models, args.samples)
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
-    print(f"Setup {args.setup}: {members} on {len(tasks)} tasks, budget ${args.budget}")
-    n = run(tasks, members, llm, PointInTimeStore(), _histories({t.ticker for t in tasks}),
-            out_dir / "predictions.jsonl", args.setup)
+    print(f"Setup {args.setup} ({args.protocol}): {members} on {len(tasks)} tasks, "
+          f"budget ${args.budget}")
+    common = dict(llm=llm, store=PointInTimeStore(),
+                  histories=_histories({t.ticker for t in tasks}),
+                  out_path=out_dir / "predictions.jsonl", setup_name=args.setup)
+    if args.protocol == "debate":
+        n = run_debate(tasks, members, args.rounds, **common)
+    else:
+        n = run(tasks, members, **common)
     print(f"{n} tasks done, spent ${llm.spent_usd:.3f}")
 
 
@@ -70,6 +76,17 @@ def cmd_score(args):
     report = score(rows, load_tasks(Path(args.tasks)), load_models())
     print(json.dumps(report, indent=2))
     (Path(args.run_dir) / "score.json").write_text(json.dumps(report, indent=2))
+
+
+def cmd_compare(args):
+    from .scoring import two_by_two
+
+    def load(d):
+        return [json.loads(l) for l in (Path(d) / "predictions.jsonl").read_text().splitlines() if l]
+    report = two_by_two(load(args.same), load(args.diverse))
+    print(json.dumps(report, indent=2))
+    if args.out:
+        Path(args.out).write_text(json.dumps(report, indent=2))
 
 
 def main(argv=None):
@@ -94,6 +111,8 @@ def main(argv=None):
     r.add_argument("--setup", choices=["A", "B", "C"], required=True)
     r.add_argument("--models", nargs="+", default=["fake"])
     r.add_argument("--samples", type=int, default=3)
+    r.add_argument("--protocol", choices=["independent", "debate"], default="independent")
+    r.add_argument("--rounds", type=int, default=2, help="debate revision rounds")
     r.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
     r.add_argument("--limit", type=int, default=0)
     r.add_argument("--budget", type=float, default=2.0, help="USD cap for this run")
@@ -104,6 +123,12 @@ def main(argv=None):
     s.add_argument("run_dir")
     s.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
     s.set_defaults(fn=cmd_score)
+
+    c = sub.add_parser("compare", help="2x2: same vs different models, alone vs together")
+    c.add_argument("--same", required=True, help="debate run using setup B")
+    c.add_argument("--diverse", required=True, help="debate run using setup C")
+    c.add_argument("--out")
+    c.set_defaults(fn=cmd_compare)
 
     args = p.parse_args(argv)
     args.fn(args)

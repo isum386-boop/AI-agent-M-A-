@@ -5,9 +5,11 @@ each return a Prediction, then combine them. Keep the Prediction shape so scorin
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import random
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from .llm import LLMClient
 from .store import PointInTimeStore
@@ -32,6 +34,34 @@ class Prediction:
     rationale: str
     parse_ok: bool
     cost_usd: float
+    raw: str = ""  # full reply, kept in memory for debate history; not saved
+
+    def to_json(self) -> dict:
+        d = asdict(self)
+        d.pop("raw")
+        return d
+
+
+DEBATE_ROUND = """Round {round}. Other analysts studied the same documents independently. \
+Their latest estimates (identities hidden):
+
+{peers}
+
+They may have caught something you missed, or they may be wrong. Keep or change your estimate.
+Reply with JSON only, in the same format as before."""
+
+
+def format_peers(peers: list["Prediction"], seed: str) -> str:
+    """Anonymised and shuffled (deterministically) so no model learns who said what,
+    and position in the list carries no signal."""
+    peers = list(peers)
+    random.Random(int(hashlib.sha256(seed.encode()).hexdigest(), 16)).shuffle(peers)
+    lines = []
+    for i, p in enumerate(peers):
+        name = f"Analyst {chr(65 + i)}"
+        lines.append(f"{name}: probability_up = {p.probability:.2f}. Reasoning: {p.rationale}"
+                     if p.parse_ok else f"{name}: no valid estimate.")
+    return "\n\n".join(lines)
 
 
 def parse_probability(text: str) -> tuple[float | None, str]:
@@ -66,14 +96,19 @@ class AnalystAgent:
         self.model_key = model_key
         self.temperature = temperature
 
-    def predict(self, llm: LLMClient, context: str, task: Task, sample_idx: int = 0) -> Prediction:
-        messages = [
+    def base_messages(self, context: str, task: Task) -> list[dict]:
+        return [
             {"role": "system", "content": SYSTEM.format(
                 as_of=task.as_of, ticker=task.ticker, period_end=task.period_end,
                 prior_eps=task.prior_year_eps)},
             {"role": "user", "content": context},
         ]
+
+    def ask(self, llm: LLMClient, messages: list[dict], sample_idx: int = 0) -> Prediction:
         r = llm.complete(self.model_key, messages, temperature=self.temperature,
                          sample_idx=sample_idx)
         p, why = parse_probability(r.text)
-        return Prediction(self.model_key, sample_idx, p, why, p is not None, r.cost_usd)
+        return Prediction(self.model_key, sample_idx, p, why, p is not None, r.cost_usd, r.text)
+
+    def predict(self, llm: LLMClient, context: str, task: Task, sample_idx: int = 0) -> Prediction:
+        return self.ask(llm, self.base_messages(context, task), sample_idx)

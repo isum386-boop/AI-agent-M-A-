@@ -1,24 +1,34 @@
 # Equity Research Agents
 
-**Question:** does analysis from *different* LLMs (Claude, GPT, DeepSeek) forecast company
-earnings better than the same model asked several times, and is any edge real or memorised?
+**Question:** when LLMs (Claude, GPT, DeepSeek) forecast company earnings, does
+*working together* help, and does it help more when the models are *different*?
 
-## Hypotheses
-1. **Diversity:** combining three different models (setup C) beats one model sampled three times (setup B).
-2. **Disagreement signal:** forecasts are less accurate when the models disagree.
-3. **Memorisation:** if a model does much better on outcomes before its training cutoff than
-   after, its "skill" was partly memory.
+## Design: a 2x2 experiment
 
-## Design
-
-| Setup | Who answers | Controls for |
+|  | Same model (setup B: Claude x 3) | Different models (setup C: Claude + GPT + DeepSeek) |
 |---|---|---|
-| A | 1 model, 1 sample | baseline |
-| B | 1 model, n samples | "is the gain just more samples?" |
-| C | n different models, 1 each | the effect of model diversity |
+| **Alone** (debate round 0) | same_alone | diverse_alone |
+| **Together** (after R debate rounds) | same_together | diverse_together |
 
-Everything except the model is identical: context, prompt, temperature. Sample 0 is cached
-and shared, so A is nested inside both B and C.
+**Debate protocol:** each analyst first answers alone (round 0). In each later round, it sees
+the other analysts' estimates and reasoning, anonymised and shuffled, and may revise.
+Round 0 is byte-for-byte the independent run (shared cache), so the alone/together
+comparison is paired on the same tasks.
+
+Effects reported by `era compare`, with 95% bootstrap intervals:
+- **working together**, same model: same_together − same_alone
+- **working together**, different models: diverse_together − diverse_alone
+- **diversity, working alone**: diverse_alone − same_alone
+- **interaction**: does working together help *more* when the models are different?
+
+How the group changed its mind (`era score` → `debate`):
+- **flips:** forecasts that went from wrong to right, and from right to wrong
+- **herding:** when the most confident analyst wasn't the most accurate, which did the group follow?
+- **by model:** who revises most, and whether revising helps
+- **memorisation:** each model's round-0 accuracy before vs after its training cutoff
+
+Context, prompt and temperature are identical across all cells. Debate uses about
+(R+1)x the calls, so also run independent setup B with `--samples` set to match (compute-matched control).
 
 **Target (free data):** will quarter *q*'s diluted EPS beat the same quarter last year?
 Upgrade: with I/B/E/S via WRDS (check Durham library access), switch to "beat consensus".
@@ -34,14 +44,19 @@ Upgrade: with I/B/E/S via WRDS (check Durham library access), switch to "beat co
 ```bash
 uv venv && uv pip install -e ".[dev]"
 cp .env.example .env          # add SEC_USER_AGENT and API keys
-.venv/bin/pytest -q           # 11 tests, offline
+.venv/bin/pytest -q           # 17 tests, offline
 .venv/bin/era download --tickers AAPL MSFT JPM --since 2015-01-01
 .venv/bin/era tasks --tickers AAPL MSFT JPM --start 2018-01-01
 .venv/bin/era run --setup A --models fake --name dry-run --limit 5   # free, offline model
 .venv/bin/era score results/dry-run
 ```
 Real models: fill `models.toml` (pinned model IDs, documented training cutoffs, prices), then
-e.g. `era run --setup C --models claude gpt deepseek --name c-pilot --limit 20 --budget 3`.
+run the 2x2 on the same tasks:
+```bash
+era run --setup B --models claude --protocol debate --rounds 2 --name same --limit 20 --budget 5
+era run --setup C --models claude gpt deepseek --protocol debate --rounds 2 --name diverse --limit 20 --budget 5
+era compare --same results/same --diverse results/diverse
+```
 Omit `--tickers` to use the 50-stock `universe.txt`.
 
 ## Layout
@@ -51,16 +66,17 @@ src/era/store.py       point-in-time document store (the anti-leakage layer)
 src/era/tasks.py       EPS history + prediction tasks
 src/era/llm.py         one interface for all models: cache, log, budget guard
 src/era/agents.py      single analyst agent (week 4: add specialists here)
-src/era/experiment.py  setups A / B / C
-src/era/scoring.py     Brier, baselines, leakage split, disagreement terciles
+src/era/experiment.py  setups A / B / C; independent and debate protocols
+src/era/scoring.py     Brier, baselines, leakage split, debate analysis, 2x2 comparison
 ```
 
 ## Plan
 - [x] Wk 0–2: repo, data pipeline, point-in-time store, scoring harness, tests
 - [ ] Wk 2: fill `models.toml`; download the full universe; check data quality
+- [x] Debate protocol, herding analysis, 2x2 comparison
 - [ ] Wk 3: setup A on ~50 tasks; read 10 rationales by hand; fix the prompt
-- [ ] Wk 4: specialist agents (filings, news, valuation tool, critic)
-- [ ] Wk 5: full A / B / C runs plus leakage split
+- [ ] Wk 4: 2x2 debate pilot (20 tasks); read the debate transcripts in `llm_calls.jsonl`
+- [ ] Wk 5: full 2x2 run, compute-matched control, leakage split
 - [ ] Wk 6: write-up with results, limitations, one headline number
 
 ## Known limitations (put these in the write-up)
@@ -70,3 +86,5 @@ src/era/scoring.py     Brier, baselines, leakage split, disagreement terciles
   the base-rate baseline is hard to beat. Report Brier skill against it, not raw accuracy.
 - The 8-K press release is a proxy for earnings-call transcripts.
 - Training cutoffs are as documented by providers; models may have seen some later data.
+- Debate prompt wording is a design choice that can encourage or discourage agreement; report it.
+- Models in debate are anonymised, but they may still recognise each other's writing style.
