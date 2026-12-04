@@ -104,3 +104,41 @@ def test_independent_random_models_share_no_blind_spots():
     raw = corr([p - y for p, y in zip(pa, ys)], [p - y for p, y in zip(pb, ys)])
     assert raw > 0.8                                     # misleading
     assert abs(shared_error_corr(pa, pb, ys)) < 0.1      # correct: no shared blind spots
+
+
+def _lineup():
+    from era.config import ModelSpec as S
+    return {
+        "claude": S("claude", "fake-1", None, 0, 0, "US", "closed", "Anthropic"),
+        "gpt_oss": S("gpt_oss", "fake-2", None, 0, 0, "US", "open", "OpenAI"),
+        "qwen_max": S("qwen_max", "fake-3", None, 0, 0, "CN", "closed", "Alibaba"),
+        "deepseek": S("deepseek", "fake-4", None, 0, 0, "CN", "open", "DeepSeek"),
+        "gpt": S("gpt", "fake-5", None, 0, 0, "US", "closed", "OpenAI"),
+        "qwen": S("qwen", "fake-6", None, 0, 0, "CN", "open", "Alibaba"),
+    }
+
+
+def test_balanced_lineup_has_no_problems():
+    from era.diversity import design_summary
+    d = design_summary(["claude", "gpt_oss", "qwen_max", "deepseek"], _lineup())
+    assert d["balanced"] and d["problems"] == []
+    assert d["grid"]["US"] == {"closed": ["claude"], "open": ["gpt_oss"]}
+    kinds = list(d["pairs"].values())
+    assert sum(k.startswith("same origin;") for k in kinds) == 2
+    assert sum(k.startswith("same weights;") for k in kinds) == 2
+    assert sum(k.startswith("nothing shared") for k in kinds) == 2
+
+
+def test_old_lineup_is_flagged():
+    from era.diversity import design_summary
+    d = design_summary(["claude", "gpt", "deepseek", "qwen"], _lineup())
+    assert not d["balanced"]
+    assert any("unbalanced" in p for p in d["problems"])
+    assert any("origin and weights" in p for p in d["problems"])
+
+
+def test_same_lab_pairs_confound_lab_with_origin():
+    from era.diversity import collinearity_warning
+    # open vs closed within each lab: country and lab now move together
+    warn = collinearity_warning(["gpt", "gpt_oss", "qwen_max", "qwen"], _lineup())
+    assert warn and "origin and lab" in warn

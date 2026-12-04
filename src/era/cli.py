@@ -101,6 +101,29 @@ def cmd_errors(args):
     (Path(args.run_dir) / "errors.json").write_text(json.dumps(report, indent=2))
 
 
+def _print_design(names, models):
+    from .diversity import design_summary
+    d = design_summary(names, models)
+    ws = sorted({w for row in d["grid"].values() for w in row})
+    print(f"{'':8}" + "".join(f"{w or '?':>22}" for w in ws))
+    for o, row in d["grid"].items():
+        print(f"{o or '?':8}" + "".join(f"{', '.join(row[w]) or '-':>22}" for w in ws))
+    print("balanced" if d["balanced"] else "NOT balanced")
+    for p in d["problems"]:
+        print(f"WARNING: {p}")
+    return d
+
+
+def cmd_design(args):
+    models = load_models()
+    unknown = [m for m in args.models if m not in models]
+    if unknown:
+        raise SystemExit(f"Not in models.toml: {unknown}")
+    d = _print_design(args.models, models)
+    for pair, how in d["pairs"].items():
+        print(f"  {pair:24} {how}")
+
+
 def cmd_pairs(args):
     import itertools
 
@@ -113,6 +136,7 @@ def cmd_pairs(args):
     unknown = [m for m in args.models if m not in models]
     if unknown:
         raise SystemExit(f"Not in models.toml: {unknown}")
+    _print_design(args.models, models)
     combos = list(itertools.combinations(args.models, 2))
     dirs = {(a, b): RESULTS_DIR / f"{args.prefix}-{a}-{b}" for a, b in combos}
     if not args.report_only:
@@ -176,6 +200,10 @@ def main(argv=None):
     e = sub.add_parser("errors", help="do the models make the same mistakes? (no API calls)")
     e.add_argument("run_dir")
     e.set_defaults(fn=cmd_errors)
+
+    dz = sub.add_parser("design", help="check a model line-up is balanced (no API calls)")
+    dz.add_argument("--models", nargs="+", required=True)
+    dz.set_defaults(fn=cmd_design)
 
     pr = sub.add_parser("pairs", help="debate every pair of models, then compare the pairs")
     pr.add_argument("--models", nargs="+", required=True)

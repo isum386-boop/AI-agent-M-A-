@@ -8,8 +8,10 @@ Two analyses:
   pair_report(...)          From pairwise debate runs: does working together help
                             some pairs more than others?
 
-Both group models by `origin` (lab location) and `weights` (open vs closed) from
+Both group models by `origin` (lab location), `weights` (open vs closed) and `lab` from
 models.toml. These labels describe the models; they don't establish what causes a gap.
+`design_summary` checks a line-up BEFORE you spend money: is it balanced, and can the
+labels be told apart?
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from collections import defaultdict
 from .config import ModelSpec
 from .scoring import _sq, bootstrap_mean_ci
 
-GROUP_ATTRS = ("origin", "weights")
+GROUP_ATTRS = ("origin", "weights", "lab")
 
 
 def round0_members(row: dict) -> list[dict]:
@@ -126,17 +128,48 @@ def _pair_stats(pa: dict[str, float], pb: dict[str, float], y: dict[str, int]) -
     }
 
 
-def collinearity_warning(names: list[str], models: dict[str, ModelSpec]) -> str | None:
-    """If origin and weights put the models into the same groups, their effects can't be separated."""
-    vals = {a: [_attr(models, n, a) for n in names] for a in GROUP_ATTRS}
-    if any(not all(v) or len(set(v)) < 2 for v in vals.values()):
+def _same_pattern(names: list[str], models: dict[str, ModelSpec], attr: str) -> list[bool] | None:
+    """For each pair of models: same group? None if the label can't split the line-up."""
+    v = [_attr(models, n, attr) for n in names]
+    if not all(v) or len(set(v)) < 2:
         return None
-    same = [[v[i] == v[j] for i, j in itertools.combinations(range(len(names)), 2)]
-            for v in vals.values()]
-    if all(s == same[0] for s in same):
-        return ("origin and weights split these models into identical groups, so a gap "
-                "between groups could come from either one; this run can't tell them apart.")
-    return None
+    return [v[i] == v[j] for i, j in itertools.combinations(range(len(names)), 2)]
+
+
+def collinearity_warning(names: list[str], models: dict[str, ModelSpec]) -> str | None:
+    """Two labels that split the models into identical groups can't be told apart."""
+    pats = {a: _same_pattern(names, models, a) for a in GROUP_ATTRS}
+    pats = {a: p for a, p in pats.items() if p is not None and any(p)}  # skip all-unique labels
+    clashes = [f"{a} and {b}" for a, b in itertools.combinations(pats, 2) if pats[a] == pats[b]]
+    if not clashes:
+        return None
+    return (f"{'; '.join(clashes)} split these models into identical groups, so a gap between "
+            "groups could come from either label; this line-up can't tell them apart.")
+
+
+def design_summary(names: list[str], models: dict[str, ModelSpec]) -> dict:
+    """Origin x weights grid, how each pair differs, and any problems, before any API calls."""
+    origins = sorted({_attr(models, n, "origin") for n in names})
+    weights = sorted({_attr(models, n, "weights") for n in names})
+    grid = {o: {w: [n for n in names if _attr(models, n, "origin") == o
+                    and _attr(models, n, "weights") == w] for w in weights} for o in origins}
+    pairs = {}
+    for a, b in itertools.combinations(names, 2):
+        same = [k for k in GROUP_ATTRS if _attr(models, a, k) and _attr(models, a, k) == _attr(models, b, k)]
+        diff = [k for k in GROUP_ATTRS if k not in same]
+        pairs[f"{a}+{b}"] = ("same " + ", ".join(same) if same else "nothing shared") + \
+            ("; different " + ", ".join(diff) if diff else "")
+    problems = []
+    if "" in origins or "" in weights:
+        problems.append("some models have no origin or weights in models.toml")
+    empty = [f"{o}/{w}" for o in origins for w in weights if not grid[o][w]]
+    if empty:
+        problems.append(f"unbalanced: no model in {', '.join(empty)}")
+    warn = collinearity_warning(names, models)
+    if warn:
+        problems.append(warn)
+    return {"grid": grid, "balanced": not empty and len(origins) > 1 and len(weights) > 1,
+            "pairs": pairs, "problems": problems}
 
 
 def _group_contrast(probs, y, names, models, attr) -> dict | None:
@@ -226,6 +259,7 @@ def pair_report(rows_by_pair: dict[tuple[str, str], list[dict]],
             "round0_shared_error_corr": st.get("shared_error_corr"),
             **{f"same_{attr}": _attr(models, a, attr) == _attr(models, b, attr) != ""
                for attr in GROUP_ATTRS},
+            "difference": design_summary([a, b], models)["pairs"][f"{a}+{b}"],
         })
     table.sort(key=lambda t: (t["round0_shared_error_corr"] is None,
                               t["round0_shared_error_corr"] or 0))

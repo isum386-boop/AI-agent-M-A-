@@ -4,10 +4,13 @@
 #   litellm_id         exact, pinned model version (check each provider's docs; LiteLLM naming: provider/model)
 #   training_cutoff    the provider's documented training-data cutoff (YYYY-MM-DD). Drives the leakage test.
 #   *_per_mtok         USD per million tokens from the provider's pricing page. Drives the budget guard.
-#   origin / weights   where the lab is based, and open vs closed weights. Used to group models in
-#                      `era errors` and `era pairs`. Describes the models; it does not prove causes.
+#   origin / weights / lab   used to group models in `era design`, `era errors` and `era pairs`.
+#                      They describe the models; they don't prove what causes a difference.
 #
 # Do not guess cutoffs: if a provider doesn't document one, leave it "" and say so in the write-up.
+# Check `era design --models claude gpt_oss qwen_max deepseek` after editing.
+
+# ---- Main line-up: balanced 2x2, origin x weights, a different lab in every cell ----
 
 [models.claude]
 litellm_id = "anthropic/claude-sonnet-5-5"
@@ -16,14 +19,29 @@ input_per_mtok = 0.0
 output_per_mtok = 0.0
 origin = "US"
 weights = "closed"
+lab = "Anthropic"
 
-[models.gpt]
-litellm_id = "openai/FILL-ME"
+[models.gpt_oss]
+# OpenAI's open-weight model, via a Western host. Check the current version.
+litellm_id = "openrouter/openai/FILL-ME"
 training_cutoff = ""
 input_per_mtok = 0.0
 output_per_mtok = 0.0
 origin = "US"
+weights = "open"
+lab = "OpenAI"
+
+[models.qwen_max]
+# Alibaba's closed (API-only) model. Closed weights mean no Western host can run it:
+# prompts go to Alibaba Cloud. Fine here because every input is a public SEC filing,
+# but say so in the write-up.
+litellm_id = "openrouter/qwen/FILL-ME"
+training_cutoff = ""
+input_per_mtok = 0.0
+output_per_mtok = 0.0
+origin = "CN"
 weights = "closed"
+lab = "Alibaba"
 
 [models.deepseek]
 # Open weights via a Western host, so no data goes to DeepSeek's own endpoints.
@@ -33,17 +51,32 @@ input_per_mtok = 0.0
 output_per_mtok = 0.0
 origin = "CN"
 weights = "open"
+lab = "DeepSeek"
+
+# ---- Optional extras (not in the main line-up) ----
+# Adding one makes the grid unbalanced and adds a same-lab pair; `era design` shows the effect.
+
+[models.gpt]
+litellm_id = "openai/FILL-ME"
+training_cutoff = ""
+input_per_mtok = 0.0
+output_per_mtok = 0.0
+origin = "US"
+weights = "closed"
+lab = "OpenAI"
 
 [models.qwen]
-# Alibaba's open-weight model, via the same Western host as DeepSeek.
+# Alibaba's open-weight model, via a Western host.
 litellm_id = "openrouter/qwen/FILL-ME"
 training_cutoff = ""
 input_per_mtok = 0.0
 output_per_mtok = 0.0
 origin = "CN"
 weights = "open"
+lab = "Alibaba"
 
-# Offline stand-ins for tests and dry runs. Cost nothing, need no key.
+# ---- Offline stand-in for tests and dry runs. Costs nothing, needs no key. ----
+
 [models.fake]
 litellm_id = "fake"
 training_cutoff = ""

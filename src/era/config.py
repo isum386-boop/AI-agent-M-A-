@@ -22,6 +22,7 @@ class ModelSpec:
     output_per_mtok: float
     origin: str = ""    # where the lab is based, e.g. "US", "CN"
     weights: str = ""   # "open" or "closed"
+    lab: str = ""       # who trained it, e.g. "Anthropic"
 
     @property
     def is_fake(self) -> bool:
@@ -46,5 +47,6 @@ def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
             output_per_mtok=float(m.get("output_per_mtok", 0)),
             origin=m.get("origin", ""),
             weights=m.get("weights", ""),
+            lab=m.get("lab", ""),
         )
     return out
