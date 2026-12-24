@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from era.config import load_models
-from era.experiment import make_setup, run, run_debate
+from era.experiment import make_setup, run
 from era.llm import LLMClient
 from era.scoring import score, score_debate, two_by_two
 from era.store import PointInTimeStore
@@ -26,14 +26,18 @@ def _rows(path):
     return [json.loads(l) for l in path.read_text().splitlines() if l]
 
 
+def _go(setup, name, members, tasks=None, **kw):
+    s, tmp = setup
+    out = tmp / name / "predictions.jsonl"
+    run(tasks or s["tasks"], members, s["llm"], s["store"], s["histories"], out, "B", **kw, **QUIET)
+    return _rows(out)
+
+
 def test_round0_is_exactly_the_independent_run(setup):
     s, tmp = setup
     members = make_setup("B", ["fake"], 3)
-    run(s["tasks"], members, s["llm"], s["store"], s["histories"], tmp / "ind.jsonl", "B", **QUIET)
-    run_debate(s["tasks"], members, 2, s["llm"], s["store"], s["histories"], tmp / "deb.jsonl",
-               "B", **QUIET)
-    ind = {r["task_id"]: r for r in _rows(tmp / "ind.jsonl")}
-    for r in _rows(tmp / "deb.jsonl"):
+    ind = {r["task_id"]: r for r in _go(setup, "ind", members)}
+    for r in _go(setup, "deb", members, protocol="debate", rounds=2):
         assert len(r["rounds"]) == 3 and all(len(x["members"]) == 3 for x in r["rounds"])
         assert r["rounds"][0]["p"] == ind[r["task_id"]]["p"]  # paired comparison is valid
         assert r["p"] == r["rounds"][-1]["p"]
@@ -42,9 +46,7 @@ def test_round0_is_exactly_the_independent_run(setup):
 
 def test_each_member_sees_only_the_others_anonymised(setup):
     s, tmp = setup
-    run_debate(s["tasks"][:1], make_setup("B", ["fake"], 3), 1, s["llm"], s["store"],
-               s["histories"], tmp / "deb.jsonl", "B", **QUIET)
-    row = _rows(tmp / "deb.jsonl")[0]
+    row = _go(setup, "deb", make_setup("B", ["fake"], 3), s["tasks"][:1], protocol="debate", rounds=1)[0]
     r0 = [m["probability"] for m in row["rounds"][0]["members"]]
     calls = [json.loads(l) for l in (tmp / "calls.jsonl").read_text().splitlines()]
     round1 = [c for c in calls if c["messages"][-1]["content"].startswith("Round 1")]
@@ -59,14 +61,23 @@ def test_each_member_sees_only_the_others_anonymised(setup):
         assert c["messages"][-2]["role"] == "assistant"  # sees its own previous answer
 
 
-def test_debate_needs_two_members_and_a_round(setup):
+def test_reflect_is_a_placebo_with_nothing_from_the_others(setup):
     s, tmp = setup
-    with pytest.raises(ValueError):
-        run_debate(s["tasks"], [("fake", 0)], 2, s["llm"], s["store"], s["histories"],
-                   tmp / "x.jsonl", "A", **QUIET)
-    with pytest.raises(ValueError):
-        run_debate(s["tasks"], make_setup("B", ["fake"]), 0, s["llm"], s["store"],
-                   s["histories"], tmp / "x.jsonl", "B", **QUIET)
+    members = make_setup("B", ["fake"], 3)
+    debate = _go(setup, "deb", members, protocol="debate", rounds=1)
+    n_calls = len((tmp / "calls.jsonl").read_text().splitlines())
+    reflect = _go(setup, "ref", members, protocol="reflect", rounds=1)
+    new = [json.loads(l) for l in (tmp / "calls.jsonl").read_text().splitlines()[n_calls:]]
+    second_look = [c for c in new if len(c["messages"]) > 2]
+    assert len(second_look) == 9 and not any("Analyst" in c["messages"][-1]["content"] for c in second_look)
+    assert [r["rounds"][0]["p"] for r in reflect] == [r["rounds"][0]["p"] for r in debate]
+
+
+def test_debate_needs_two_members_and_a_round(setup):
+    with pytest.raises(ValueError, match="two members"):
+        _go(setup, "x", [("fake", 0)], protocol="debate", rounds=2)
+    with pytest.raises(ValueError, match="round"):
+        _go(setup, "x", make_setup("B", ["fake"]), protocol="debate", rounds=0)
 
 
 def _m(ps):
@@ -105,9 +116,19 @@ def test_two_by_two_interaction_sign():
     assert r["interaction_diversity_x_together"]["mean"] < 0  # together helps more when diverse
 
 
-def test_score_includes_debate_section_and_uses_round0_for_leakage(setup):
-    s, tmp = setup
-    run_debate(s["tasks"], make_setup("B", ["fake"], 3), 1, s["llm"], s["store"],
-               s["histories"], tmp / "deb.jsonl", "B", **QUIET)
-    rep = score(_rows(tmp / "deb.jsonl"), s["tasks"], load_models())
-    assert rep["debate"]["n"] == 3 and "fake" in rep["leakage_test"]
+def test_placebo_separates_second_look_from_hearing_colleagues():
+    # Everyone improves from 0.6 to 0.7 just by looking again; only the diverse debate adds more.
+    def rows(final):
+        return [_debate_row(f"t{i}", 1, [0.6] * 3, [final] * 3) for i in range(5)]
+    r = two_by_two(rows(0.7), rows(0.8), rows(0.7), rows(0.7))
+    assert r["effect_of_working_together_same_model"]["mean"] < 0      # looks like teamwork...
+    assert r["effect_of_hearing_colleagues_same_model"]["mean"] == 0   # ...but it's the second look
+    assert r["effect_of_hearing_colleagues_diverse_models"]["mean"] < 0
+    assert "warning" not in r and "warning" in two_by_two(rows(0.7), rows(0.8))
+
+
+def test_score_includes_rounds_and_uses_round0_for_leakage(setup):
+    s, _ = setup
+    rep = score(_go(setup, "deb", make_setup("B", ["fake"], 3), protocol="debate", rounds=1),
+                s["tasks"], load_models())
+    assert rep["rounds"]["n"] == 3 and "fake" in rep["leakage_test"]

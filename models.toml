@@ -1,57 +1,76 @@
 # Model registry. API keys live in .env; everything here is safe to commit.
+# Checked 24 Dec 2026 against each provider's docs and OpenRouter's public model list.
+# Prices move: re-check before a big run, since they drive the budget.
 #
-# FILL IN before running real experiments:
-#   litellm_id         exact, pinned model version (check each provider's docs; LiteLLM naming: provider/model)
-#   training_cutoff    the provider's documented training-data cutoff (YYYY-MM-DD). Drives the leakage test.
-#   *_per_mtok         USD per million tokens from the provider's pricing page. Drives the budget guard.
-#   origin / weights / lab   used to group models in `era design`, `era errors` and `era pairs`.
-#                      They describe the models; they don't prove what causes a difference.
+#   litellm_id         exact model version (LiteLLM naming: provider/model)
+#   training_cutoff    documented end of training data (YYYY-MM-DD), or "" if undocumented
+#   released           release date. Stands in for an undocumented cutoff: a model can't have
+#                      trained on anything published after it was released
+#   *_per_mtok         USD per million tokens
+#   params             sent with every call, exactly as written
+#   origin / weights / lab   used to group models. They describe; they don't prove causes.
 #
-# Do not guess cutoffs: if a provider doesn't document one, leave it "" and say so in the write-up.
-# Check `era design --models claude gpt_oss qwen_max deepseek` after editing.
+# Check the line-up after editing:  era design --models claude gpt_oss qwen_max deepseek
 
 # ---- Main line-up: balanced 2x2, origin x weights, a different lab in every cell ----
 
 [models.claude]
+# Claude rejects any `temperature`, so none is sent. The others get 1.0, which is their
+# standard setting too.
 litellm_id = "anthropic/claude-sonnet-5-5"
-training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
+training_cutoff = "2026-06-30"
+released = "2026-09-28"
+input_per_mtok = 2.0
+output_per_mtok = 10.0
 origin = "US"
 weights = "closed"
 lab = "Anthropic"
 
 [models.gpt_oss]
-# OpenAI's open-weight model, via a Western host. Check the current version.
-litellm_id = "openrouter/openai/FILL-ME"
-training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
+# OpenAI's open-weight model. A year older than the others: `era design` flags it.
+litellm_id = "openrouter/openai/gpt-oss-120b"
+training_cutoff = "2024-06-30"
+released = "2025-08-05"
+input_per_mtok = 0.037
+output_per_mtok = 0.17
 origin = "US"
 weights = "open"
 lab = "OpenAI"
+[models.gpt_oss.params]
+temperature = 1.0
+# One named US host. OpenRouter otherwise picks a host per call, and hosts run different
+# compressed versions of the same weights.
+extra_body = { provider = { only = ["deepinfra/bf16"], allow_fallbacks = false } }
 
 [models.qwen_max]
-# Alibaba's closed (API-only) model. Closed weights mean no Western host can run it:
-# prompts go to Alibaba Cloud. Fine here because every input is a public SEC filing,
-# but say so in the write-up.
-litellm_id = "openrouter/qwen/FILL-ME"
+# Alibaba's closed, API-only model: no Western host can run it, so prompts go to Alibaba
+# Cloud. Fine here because every input is a public SEC filing; say so in the write-up.
+# 3.7 rather than the newer 3.8/4: an earlier release leaves more unseen quarters.
+litellm_id = "openrouter/qwen/qwen3.7-max"
 training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
+released = "2026-05-21"
+input_per_mtok = 1.475
+output_per_mtok = 4.425
 origin = "CN"
 weights = "closed"
 lab = "Alibaba"
+[models.qwen_max.params]
+temperature = 1.0
 
 [models.deepseek]
-# Open weights via a Western host, so no data goes to DeepSeek's own endpoints.
-litellm_id = "openrouter/deepseek/FILL-ME"
+# Pinned to a US host. Without the pin OpenRouter may route to Baidu or Alibaba, which
+# also serve this model.
+litellm_id = "openrouter/deepseek/deepseek-v4-pro"
 training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
+released = "2026-04-24"
+input_per_mtok = 1.3
+output_per_mtok = 2.6
 origin = "CN"
 weights = "open"
 lab = "DeepSeek"
+[models.deepseek.params]
+temperature = 1.0
+extra_body = { provider = { only = ["deepinfra/fp8"], allow_fallbacks = false } }
 
 # ---- Optional extras (not in the main line-up) ----
 # Adding one makes the grid unbalanced and adds a same-lab pair; `era design` shows the effect.
@@ -59,18 +78,13 @@ lab = "DeepSeek"
 [models.gpt]
 litellm_id = "openai/FILL-ME"
 training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
 origin = "US"
 weights = "closed"
 lab = "OpenAI"
 
 [models.qwen]
-# Alibaba's open-weight model, via a Western host.
 litellm_id = "openrouter/qwen/FILL-ME"
 training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0
 origin = "CN"
 weights = "open"
 lab = "Alibaba"
@@ -80,5 +94,3 @@ lab = "Alibaba"
 [models.fake]
 litellm_id = "fake"
 training_cutoff = ""
-input_per_mtok = 0.0
-output_per_mtok = 0.0

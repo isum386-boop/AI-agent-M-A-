@@ -1,4 +1,4 @@
-"""Who answers (setups A / B / C) x how they work (independent / debate).
+"""Who answers (setups A / B / C) x how they work (independent / reflect / debate).
 
 Members:
   A: one model, one sample
@@ -7,24 +7,30 @@ Members:
 
 Protocols:
   independent: each member answers alone; forecasts are averaged.
-  debate:      round 0 is identical to independent (same cached calls), then each member
-               sees the others' anonymised estimates and reasoning and revises, for R rounds.
+  debate:      round 0 is the independent run (same cached calls), then each member sees
+               the others' anonymised estimates and reasoning and may revise, for R rounds.
+  reflect:     the placebo. Same rounds and near-identical wording, but nobody sees anyone
+               else. Debate can beat round 0 just because models got a second look; only
+               debate minus reflect is the effect of hearing from colleagues.
 
-So one debate run yields BOTH conditions on the same tasks (round 0 = alone, round R =
-together), and running debate with B and with C gives the 2x2:
-  {alone, together} x {same model, different models}.
-Everything else (context, prompt, temperature) is held fixed.
+Context, prompts and tasks are held fixed across all of them.
 """
 from __future__ import annotations
 
 import json
 import statistics
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
-from .agents import DEBATE_ROUND, AnalystAgent, Prediction, build_context, format_peers
+from .agents import (DEBATE_ROUND, REFLECT_ROUND, AnalystAgent, Prediction, build_context,
+                     format_peers, prompt_hash)
+from .config import ModelSpec
 from .llm import BudgetExceeded, LLMClient
 from .store import PointInTimeStore
-from .tasks import EpsObs, Task
+from .tasks import EpsObs, Task, quarter_of
+
+EXPECTED_OUTPUT_TOKENS = 2_500  # reasoning included; only used for the cost estimate
 
 
 def make_setup(kind: str, models: list[str], samples: int = 3) -> list[tuple[str, int]]:
@@ -47,79 +53,106 @@ def summarise(preds: list[Prediction]) -> dict:
             "members": [p.to_json() for p in preds]}
 
 
-def _done(out_path: Path) -> set[str]:
-    if not out_path.exists():
-        return set()
-    return {json.loads(l)["task_id"] for l in out_path.read_text().splitlines() if l}
+def estimate_cost(tasks: list[Task], members: list[tuple[str, int]], rounds: int,
+                  models: dict[str, ModelSpec], store: PointInTimeStore,
+                  histories: dict[str, list[EpsObs]], recall: bool = False) -> float:
+    """Rough USD cost before anything is cached (about 3.5 characters per token)."""
+    chars = [600 if recall else 1_000 + len(build_context(store, t, histories[t.ticker])) for t in tasks]
+    return sum((c / 3.5 * models[m].input_per_mtok + EXPECTED_OUTPUT_TOKENS * models[m].output_per_mtok)
+               / 1e6 * (rounds + 1) for c in chars for m, _ in members)
 
 
-def _row(t: Task, setup_name: str, protocol: str) -> dict:
-    return {"task_id": t.task_id, "setup": setup_name, "protocol": protocol, "ticker": t.ticker,
-            "as_of": t.as_of.isoformat(), "reported_on": t.reported_on.isoformat(),
-            "label": t.label}
+def _check_config(out_path: Path, config: dict) -> None:
+    """Refuse to append to a run made with different settings: the file would silently mix
+    two experiments."""
+    path = out_path.parent / "run.json"
+    if path.exists():
+        old = json.loads(path.read_text())
+        diff = [k for k in config if old.get(k) != config[k]]
+        if diff:
+            raise ValueError(f"{out_path.parent} was run with different settings "
+                             f"({', '.join(diff)}). Use a new --name.")
+    path.write_text(json.dumps(config, indent=2))
 
 
 def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
-        setup_name: str, log=print) -> int:
-    """Independent protocol."""
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    done, agents, n = _done(out_path), {m: AnalystAgent(m) for m, _ in members}, 0
-    for t in tasks:
-        if t.task_id in done:
-            continue
-        context = build_context(store, t, histories[t.ticker])
-        try:
-            preds = [agents[m].predict(llm, context, t, s) for m, s in members]
-        except BudgetExceeded as e:
-            log(f"Stopping: {e}")
-            break
-        row = {**_row(t, setup_name, "independent"), **summarise(preds)}
-        with out_path.open("a") as f:
-            f.write(json.dumps(row) + "\n")
-        n += 1
-        log(f"  {t.task_id}: p={row['p']}  label={t.label}  spent=${llm.spent_usd:.3f}")
-    return n
-
-
-def run_debate(tasks: list[Task], members: list[tuple[str, int]], rounds: int, llm: LLMClient,
-               store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
-               setup_name: str, log=print) -> int:
-    if len(members) < 2:
+        setup_name: str, protocol: str = "independent", rounds: int = 0,
+        recall: bool = False, log=print) -> int:
+    if protocol not in ("independent", "reflect", "debate"):
+        raise ValueError(f"Unknown protocol {protocol}")
+    if protocol == "independent":
+        rounds = 0
+    elif rounds < 1:
+        raise ValueError(f"{protocol} needs at least one revision round")
+    if protocol == "debate" and len(members) < 2:
         raise ValueError("Debate needs at least two members (use setup B or C)")
-    if rounds < 1:
-        raise ValueError("Debate needs at least one revision round")
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    done, agents, n = _done(out_path), {m: AnalystAgent(m) for m, _ in members}, 0
-    for t in tasks:
-        if t.task_id in done:
-            continue
-        context = build_context(store, t, histories[t.ticker])
-        try:
-            convs = [agents[m].base_messages(context, t) for m, _ in members]
-            current = [agents[m].ask(llm, convs[i], s) for i, (m, s) in enumerate(members)]
-            history = [current]
-            for r in range(1, rounds + 1):
-                nxt = []
-                for i, (m, s) in enumerate(members):
-                    peers = [p for j, p in enumerate(current) if j != i]
-                    convs[i] = convs[i] + [
-                        {"role": "assistant", "content": current[i].raw or "(no answer)"},
-                        {"role": "user", "content": DEBATE_ROUND.format(
-                            round=r, peers=format_peers(peers, f"{t.task_id}|{i}|{r}"))}]
-                    nxt.append(agents[m].ask(llm, convs[i], s))
-                current = nxt
-                history.append(current)
-        except BudgetExceeded as e:
-            log(f"Stopping: {e}")
-            break
-        rnds = [summarise(h) for h in history]
-        row = {**_row(t, setup_name, "debate"), "rounds": rnds,
-               "p": rnds[-1]["p"], "dispersion": rnds[-1]["dispersion"],
-               "members": rnds[-1]["members"], "p_independent": rnds[0]["p"]}
-        with out_path.open("a") as f:
-            f.write(json.dumps(row) + "\n")
-        n += 1
-        trail = " -> ".join(f"{x['p']:.2f}" if x["p"] is not None else "?" for x in rnds)
-        log(f"  {t.task_id}: p {trail}  label={t.label}  spent=${llm.spent_usd:.3f}")
+    _check_config(out_path, {
+        "setup": setup_name, "protocol": protocol, "rounds": rounds, "recall": recall,
+        "members": [list(m) for m in members], "prompts": prompt_hash(),
+        "models": {m: [llm.models[m].litellm_id, llm.models[m].params] for m, _ in members}})
+    done = ({json.loads(l)["task_id"] for l in out_path.read_text().splitlines() if l}
+            if out_path.exists() else set())
+    n = failures = 0
+    with ThreadPoolExecutor(max_workers=len(members)) as pool:
+        for t in tasks:
+            if t.task_id in done:
+                continue
+            context = None if recall else build_context(store, t, histories[t.ticker])
+            try:
+                history = _answer(t, members, context, protocol, rounds, llm, pool)
+            except BudgetExceeded as e:
+                log(f"Stopping: {e}")
+                break
+            except ValueError:
+                raise
+            except Exception as e:  # the API failed even after retries: skip, but don't grind on
+                failures += 1
+                log(f"  {t.task_id}: skipped ({type(e).__name__}: {str(e)[:200]})")
+                if failures == 3:
+                    log("Stopping: three failures in a row. Fix the cause and rerun to resume.")
+                    break
+                continue
+            failures = 0
+            rnds = [summarise(h) for h in history]
+            row = {"task_id": t.task_id, "setup": setup_name, "protocol": protocol,
+                   "context": "recall" if recall else "documents",
+                   "ticker": t.ticker, "quarter": quarter_of(t.period_end),
+                   "as_of": t.as_of.isoformat(), "period_end": t.period_end.isoformat(),
+                   "reported_on": t.reported_on.isoformat() if t.reported_on else None,
+                   "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                   "label": t.label, "target_eps": t.target_eps, **rnds[-1]}
+            if rounds:
+                row |= {"rounds": rnds, "p_independent": rnds[0]["p"]}
+            with out_path.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+            n += 1
+            trail = " -> ".join(f"{x['p']:.2f}" if x["p"] is not None else "?" for x in rnds)
+            log(f"  {t.task_id}: p {trail}  label={t.label}  spent=${llm.spent_usd:.3f}")
     return n
+
+
+def _answer(t: Task, members, context, protocol: str, rounds: int, llm: LLMClient,
+            pool: ThreadPoolExecutor) -> list[list[Prediction]]:
+    """Every round's predictions, round 0 first."""
+    agents = [AnalystAgent(m) for m, _ in members]
+    convs = [a.base_messages(context, t) for a in agents]
+
+    def ask_all() -> list[Prediction]:
+        return list(pool.map(lambda i: agents[i].ask(llm, convs[i], members[i][1]), range(len(members))))
+
+    history = [ask_all()]
+    for r in range(1, rounds + 1):
+        current = history[-1]
+        for i in range(len(members)):
+            if protocol == "debate":
+                peers = [p for j, p in enumerate(current) if j != i]
+                text = DEBATE_ROUND.format(round=r, peers=format_peers(peers, f"{t.task_id}|{i}|{r}"))
+            else:
+                text = REFLECT_ROUND.format(round=r)
+            convs[i] = convs[i] + [{"role": "assistant", "content": current[i].raw or "(no answer)"},
+                                   {"role": "user", "content": text}]
+        history.append(ask_all())
+    return history

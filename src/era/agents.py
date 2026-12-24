@@ -1,12 +1,9 @@
-"""Week 3: a single analyst agent (setup A's building block).
-
-Week 4 extension point: add specialist agents (filings, news, valuation tool, critic) that
-each return a Prediction, then combine them. Keep the Prediction shape so scoring still works.
-"""
+"""Prompts, the analyst agent, and reading its answers."""
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 import re
 from dataclasses import asdict, dataclass
@@ -20,10 +17,39 @@ You may use ONLY the documents and data provided below, all of which were public
 Do not use any knowledge of events, results, or prices after {as_of}, even if you think you know them.
 
 Task: estimate the probability that {ticker}'s diluted EPS for the quarter ending {period_end}
-will be HIGHER than the same quarter one year earlier ({prior_eps:.2f}).
+will be HIGHER than in the same quarter one year earlier ({prior_eps}). The comparison is
+like for like: adjusted for any stock split.
 
 Reply with JSON only:
 {{"probability_up": <number between 0 and 1>, "rationale": "<3-5 sentences>", "key_evidence": ["<short quotes or facts>"]}}"""
+
+# Closed-book probe: deliberately asks for memory, with no documents.
+RECALL = """This is a test of what you remember. No documents are provided, and you should not reason
+from general trends if you can recall the figure itself.
+
+Question: what diluted EPS (US GAAP) did {ticker} report for the quarter ending {period_end}, and
+was it HIGHER than in the same quarter one year earlier (like for like, split-adjusted)?
+
+Reply with JSON only:
+{{"recalled_eps": <the figure, or null if you don't remember it>, "probability_up": <number between 0 and 1>, "rationale": "<1 sentence>"}}"""
+
+DEBATE_ROUND = """Round {round}. Other analysts studied the same documents independently. \
+Their latest estimates (identities hidden):
+
+{peers}
+
+They may have caught something you missed, or they may be wrong. Keep or change your estimate.
+Reply with JSON only, in the same format as before."""
+
+# Placebo for the debate: another look, same wording, no information from anyone else.
+REFLECT_ROUND = """Round {round}. Take another look at the same documents and your own analysis.
+
+You may have missed something, or you may have been right. Keep or change your estimate.
+Reply with JSON only, in the same format as before."""
+
+
+def prompt_hash() -> str:
+    return hashlib.sha256("".join((SYSTEM, RECALL, DEBATE_ROUND, REFLECT_ROUND)).encode()).hexdigest()[:12]
 
 
 @dataclass
@@ -35,20 +61,13 @@ class Prediction:
     parse_ok: bool
     cost_usd: float
     raw: str = ""  # full reply, kept in memory for debate history; not saved
+    recalled_eps: float | None = None
+    finish_reason: str = ""
 
     def to_json(self) -> dict:
         d = asdict(self)
         d.pop("raw")
         return d
-
-
-DEBATE_ROUND = """Round {round}. Other analysts studied the same documents independently. \
-Their latest estimates (identities hidden):
-
-{peers}
-
-They may have caught something you missed, or they may be wrong. Keep or change your estimate.
-Reply with JSON only, in the same format as before."""
 
 
 def format_peers(peers: list["Prediction"], seed: str) -> str:
@@ -64,51 +83,85 @@ def format_peers(peers: list["Prediction"], seed: str) -> str:
     return "\n\n".join(lines)
 
 
-def parse_probability(text: str) -> tuple[float | None, str]:
-    m = re.search(r"\{.*\}", text, re.S)
-    if m:
+def _json_objects(text: str) -> list[dict]:
+    """Every top-level JSON object in the reply, in order."""
+    out, i, dec = [], text.find("{"), json.JSONDecoder()
+    while i != -1:
         try:
-            d = json.loads(m.group(0))
-            return _clip(float(d["probability_up"])), str(d.get("rationale", ""))
-        except (ValueError, KeyError, TypeError):
-            pass
-    m = re.search(r'probability_up"?\s*[:=]\s*([0-9]*\.?[0-9]+)', text)
-    return (_clip(float(m.group(1))), "") if m else (None, "")
+            obj, end = dec.raw_decode(text, i)
+        except ValueError:
+            end = i + 1
+        else:
+            if isinstance(obj, dict):
+                out.append(obj)
+        i = text.find("{", end)
+    return out
 
 
-def _clip(p: float) -> float:
+def _to_probability(x) -> float | None:
+    try:
+        p = float(x)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(p) or p < 0 or p > 100:
+        return None
+    if p > 1:  # "62" means 62%, not certainty
+        p /= 100
     return min(max(p, 0.01), 0.99)  # avoid infinite log loss
 
 
+def parse_answer(text: str) -> dict:
+    """The LAST object with a probability: models may show a draft before the answer."""
+    for d in reversed(_json_objects(text)):
+        p = _to_probability(d.get("probability_up"))
+        if p is not None:
+            return {**d, "probability_up": p}
+    m = re.findall(r'probability_up"?\s*[:=]\s*([0-9]*\.?[0-9]+)', text)
+    p = _to_probability(m[-1]) if m else None
+    return {"probability_up": p}
+
+
+def parse_probability(text: str) -> tuple[float | None, str]:
+    d = parse_answer(text)
+    return d["probability_up"], str(d.get("rationale", ""))
+
+
 def build_context(store: PointInTimeStore, task: Task, history: list[EpsObs],
-                  n_docs: int = 3, chars_per_doc: int = 12_000) -> str:
+                  chars_per_doc: int = 15_000) -> str:
+    """EPS history, the latest 10-Q/10-K discussion, and the last two earnings releases."""
     known = eps_known_as_of(history, task.as_of)[-12:]
-    lines = ["## Quarterly diluted EPS history (as first reported)"]
-    lines += [f"- quarter ending {o.period_end}: {o.eps:.2f}" for o in known]
-    for d in store.documents(task.ticker, task.as_of, limit=n_docs):
-        lines.append(f"\n## {d.kind} filed {d.available_at:%Y-%m-%d} (period {d.period})")
+    lines = ["## Quarterly diluted EPS history (split-adjusted, as on file today)"]
+    lines += [f"- quarter ending {o.period_end}: {o.eps:.2f}"
+              + (" (derived: full year minus nine months)" if o.derived else "") for o in known]
+    releases = store.documents(task.ticker, task.as_of, {"8-K-earnings"}, 2)
+    docs = releases + store.documents(task.ticker, task.as_of, {"10-Q", "10-K"}, 1)
+    if releases:  # short pre-announcements only matter if they are newer than the results
+        docs += [d for d in store.documents(task.ticker, task.as_of, {"8-K-update"}, 2)
+                 if d.available_at > releases[0].available_at]
+    for d in sorted(docs, key=lambda d: d.available_at, reverse=True):
+        lines.append(f"\n## {d.kind} filed {d.available_at:%Y-%m-%d}")
         lines.append(d.text()[:chars_per_doc])
     return "\n".join(lines)
 
 
 class AnalystAgent:
-    def __init__(self, model_key: str, temperature: float = 0.7):
+    def __init__(self, model_key: str):
         self.model_key = model_key
-        self.temperature = temperature
 
-    def base_messages(self, context: str, task: Task) -> list[dict]:
-        return [
-            {"role": "system", "content": SYSTEM.format(
-                as_of=task.as_of, ticker=task.ticker, period_end=task.period_end,
-                prior_eps=task.prior_year_eps)},
-            {"role": "user", "content": context},
-        ]
+    def base_messages(self, context: str | None, task: Task) -> list[dict]:
+        """`context=None` asks the closed-book recall question."""
+        fields = dict(as_of=task.as_of, ticker=task.ticker, period_end=task.period_end)
+        if context is None:
+            return [{"role": "user", "content": RECALL.format(**fields)}]
+        prior = task.known_prior_eps if task.known_prior_eps is not None else task.prior_year_eps
+        return [{"role": "system", "content": SYSTEM.format(**fields, prior_eps=f"{prior:.2f}")},
+                {"role": "user", "content": context}]
 
     def ask(self, llm: LLMClient, messages: list[dict], sample_idx: int = 0) -> Prediction:
-        r = llm.complete(self.model_key, messages, temperature=self.temperature,
-                         sample_idx=sample_idx)
-        p, why = parse_probability(r.text)
-        return Prediction(self.model_key, sample_idx, p, why, p is not None, r.cost_usd, r.text)
-
-    def predict(self, llm: LLMClient, context: str, task: Task, sample_idx: int = 0) -> Prediction:
-        return self.ask(llm, self.base_messages(context, task), sample_idx)
+        r = llm.complete(self.model_key, messages, sample_idx=sample_idx)
+        d = parse_answer(r.text)
+        p, recalled = d["probability_up"], d.get("recalled_eps")
+        return Prediction(self.model_key, sample_idx, p, str(d.get("rationale", "")), p is not None,
+                          r.cost_usd, r.text,
+                          float(recalled) if isinstance(recalled, (int, float)) else None,
+                          r.finish_reason)

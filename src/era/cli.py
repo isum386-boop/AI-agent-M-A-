@@ -1,4 +1,4 @@
-"""Command line: era download | tasks | run | score"""
+"""Command line. Run `era --help` for the list of commands."""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from .config import DATA_DIR, RESULTS_DIR, ROOT, load_models
+from .config import DATA_DIR, FORECASTS_DIR, RESULTS_DIR, ROOT, load_models
 
 
 def _tickers(args) -> list[str]:
@@ -25,68 +25,165 @@ def _histories(tickers):
     return out
 
 
+def _models(names):
+    models = load_models()
+    unknown = [m for m in names if m not in models]
+    if unknown:
+        raise SystemExit(f"Not in models.toml: {', '.join(unknown)}")
+    unfilled = [m for m in names if "FILL-ME" in models[m].litellm_id]
+    if unfilled:
+        raise SystemExit(f"Fill in litellm_id in models.toml for: {', '.join(unfilled)}")
+    return models
+
+
+def _pick_tasks(args, models, names, store, recall=False):
+    """The run's tasks: optionally only quarters no model could have trained on, then sampled."""
+    from .tasks import load_tasks, quarter_of, spread_sample
+    tasks = load_tasks(Path(args.tasks))
+    if args.window == "unseen":
+        dates = {m: models[m].clean_after for m in names}
+        missing = [m for m, d in dates.items() if d is None]
+        if missing:
+            raise SystemExit(f"Need training_cutoff or released in models.toml for: {', '.join(missing)}")
+        start = max(dates.values())
+        tasks = [t for t in tasks if t.period_end > start]
+        print(f"Unseen by every model: {len(tasks)} tasks for quarters ending after {start}")
+    if not recall:  # without filings a model would only see the EPS history
+        ready = [t for t in tasks if store.documents(t.ticker, t.as_of, {"8-K-earnings"}, 1)
+                 and store.documents(t.ticker, t.as_of, {"10-Q", "10-K"}, 1)]
+        if len(ready) < len(tasks):
+            print(f"Left out {len(tasks) - len(ready)} tasks with no filings on disk from before "
+                  "their date (`era download --since` an earlier date to include them)")
+        tasks = ready
+    tasks = spread_sample(tasks, args.limit)
+    if not tasks:
+        raise SystemExit("No tasks to run.")
+    print(f"{len(tasks)} tasks from {len({t.ticker for t in tasks})} firms and "
+          f"{len({quarter_of(t.period_end) for t in tasks})} quarters")
+    return tasks
+
+
 def cmd_download(args):
-    from .sec import SecClient, download_ticker
+    from .sec import SecClient, download_facts, download_ticker
     client = SecClient()
     for t in _tickers(args):
         try:
-            n = download_ticker(client, t, date.fromisoformat(args.since))
-            print(f"{t}: {n} new documents")
+            if args.facts_only:
+                download_facts(client, t)
+                print(f"{t}: EPS history")
+            else:
+                print(f"{t}: {download_ticker(client, t, date.fromisoformat(args.since))} new documents")
         except Exception as e:  # one bad ticker shouldn't stop the batch
             print(f"{t}: FAILED ({e})")
 
 
 def cmd_tasks(args):
-    from .tasks import build_tasks, save_tasks
-    tasks = []
-    for t, hist in _histories(_tickers(args)).items():
-        tasks += build_tasks(hist, date.fromisoformat(args.start), date.fromisoformat(args.end))
+    from .tasks import build_tasks, quarter_of, save_tasks, upcoming_task
+    histories = _histories(_tickers(args))
+    if args.upcoming:
+        from .live import first_release_date
+        from .sec import SecClient
+        client, tasks = SecClient(), []
+        for hist in histories.values():
+            t = upcoming_task(hist, date.today()) if hist else None
+            if t is None:
+                continue
+            public = first_release_date(client, t.ticker, t.period_end, DATA_DIR)
+            if public:
+                print(f"  {t.ticker}: quarter ending {t.period_end} already reported on {public}, skipped")
+            else:
+                tasks.append(t)
+        out = Path(args.out or DATA_DIR / "upcoming.jsonl")
+        save_tasks(tasks, out)
+        print(f"{len(tasks)} unreported quarters -> {out}")
+        return
+    tasks = [x for hist in histories.values()
+             for x in build_tasks(hist, date.fromisoformat(args.start), date.fromisoformat(args.end))]
     tasks.sort(key=lambda t: (t.as_of, t.ticker))
-    save_tasks(tasks, Path(args.out))
-    up = sum(t.label for t in tasks)
-    print(f"{len(tasks)} tasks -> {args.out}  (EPS up in {up}/{len(tasks)})")
+    out = Path(args.out or DATA_DIR / "tasks.jsonl")
+    save_tasks(tasks, out)
+    print(f"{len(tasks)} tasks -> {out}: {len({t.ticker for t in tasks})} firms, "
+          f"{len({quarter_of(t.period_end) for t in tasks})} quarters, "
+          f"EPS up in {sum(t.label for t in tasks) / max(len(tasks), 1):.0%}")
 
 
 def cmd_run(args):
-    from .experiment import make_setup, run, run_debate
+    from .experiment import estimate_cost, make_setup, run
     from .llm import LLMClient
     from .store import PointInTimeStore
-    from .tasks import load_tasks
-    models = load_models()
-    tasks = load_tasks(Path(args.tasks))[: args.limit or None]
+    models = _models(args.models)
     members = make_setup(args.setup, args.models, args.samples)
+    store = PointInTimeStore()
+    tasks = _pick_tasks(args, models, args.models, store, args.recall)
+    rounds = 0 if args.protocol == "independent" else args.rounds
+    histories = _histories({t.ticker for t in tasks})
+    cost = estimate_cost(tasks, members, rounds, models, store, histories, args.recall)
+    print(f"Setup {args.setup} ({args.protocol}): {', '.join(f'{m}#{i}' for m, i in members)}, "
+          f"{len(tasks) * len(members) * (rounds + 1)} calls, roughly ${cost:.2f} before caching, "
+          f"budget ${args.budget:.2f}")
+    if args.dry_run:
+        return
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
-    print(f"Setup {args.setup} ({args.protocol}): {members} on {len(tasks)} tasks, "
-          f"budget ${args.budget}")
-    common = dict(llm=llm, store=PointInTimeStore(),
-                  histories=_histories({t.ticker for t in tasks}),
-                  out_path=out_dir / "predictions.jsonl", setup_name=args.setup)
-    if args.protocol == "debate":
-        n = run_debate(tasks, members, args.rounds, **common)
-    else:
-        n = run(tasks, members, **common)
+    n = run(tasks, members, llm, store, histories, out_dir / "predictions.jsonl", args.setup,
+            args.protocol, args.rounds, args.recall)
     print(f"{n} tasks done, spent ${llm.spent_usd:.3f}")
 
 
 def cmd_score(args):
     from .scoring import score
     from .tasks import load_tasks
-    rows = [json.loads(l) for l in (Path(args.run_dir) / "predictions.jsonl").read_text().splitlines() if l]
-    report = score(rows, load_tasks(Path(args.tasks)), load_models())
+    run_dir = Path(args.run_dir)
+    tasks = {t.task_id: t for p in (Path(args.tasks), run_dir / "tasks.jsonl") if p.exists()
+             for t in load_tasks(p)}
+    report = score(_load_rows(run_dir), list(tasks.values()), load_models())
     print(json.dumps(report, indent=2))
-    (Path(args.run_dir) / "score.json").write_text(json.dumps(report, indent=2))
+    (run_dir / "score.json").write_text(json.dumps(report, indent=2))
+
+
+def cmd_baselines(args):
+    from .scoring import baselines, metrics
+    from .tasks import load_tasks
+    tasks = load_tasks(Path(args.tasks))
+    since = date.fromisoformat(args.since) if args.since else None
+    chosen = [t for t in tasks if since is None or t.period_end > since]
+    print(f"{len(chosen)} tasks" + (f" for quarters ending after {since}" if since else ""))
+    for name, ps in baselines(tasks).items():
+        m = metrics([ps[t.task_id] for t in chosen], [t.label for t in chosen])
+        print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
 
 
 def cmd_compare(args):
     from .scoring import two_by_two
-
-    def load(d):
-        return [json.loads(l) for l in (Path(d) / "predictions.jsonl").read_text().splitlines() if l]
-    report = two_by_two(load(args.same), load(args.diverse))
+    reflect = [_load_rows(d) if d else None for d in (args.same_reflect, args.diverse_reflect)]
+    report = two_by_two(_load_rows(args.same), _load_rows(args.diverse), *reflect)
     print(json.dumps(report, indent=2))
     if args.out:
         Path(args.out).write_text(json.dumps(report, indent=2))
+
+
+def cmd_lock(args):
+    from .live import lock
+    out = FORECASTS_DIR / args.name
+    info = lock(RESULTS_DIR / args.name, Path(args.tasks), out)
+    print(f"Locked {info['forecasts']} forecasts in {out}")
+    print(f"Now publish them:  git add {out.relative_to(ROOT)} && git commit -m "
+          f"'Lock {args.name} forecasts' && git push")
+
+
+def cmd_resolve(args):
+    from .live import first_release_date, resolve
+    from .sec import SecClient, download_facts
+    from .tasks import load_tasks
+    locked, out = FORECASTS_DIR / args.name, RESULTS_DIR / f"{args.name}-resolved"
+    client, tasks = SecClient(), load_tasks(FORECASTS_DIR / args.name / "tasks.jsonl")
+    for ticker in sorted({t.ticker for t in tasks}):
+        download_facts(client, ticker)
+    released = {t.task_id: first_release_date(client, t.ticker, t.period_end, DATA_DIR) for t in tasks}
+    info = resolve(locked, _histories({t.ticker for t in tasks}), released, out)
+    print(f"{info['resolved']} of {info['forecasts']} forecasts now have results"
+          + (f"; void (made after results came out): {', '.join(info['void'])}" if info["void"] else ""))
+    print(f"Next: era score {out.relative_to(ROOT)}")
 
 
 def _load_rows(run_dir) -> list[dict]:
@@ -115,11 +212,7 @@ def _print_design(names, models):
 
 
 def cmd_design(args):
-    models = load_models()
-    unknown = [m for m in args.models if m not in models]
-    if unknown:
-        raise SystemExit(f"Not in models.toml: {unknown}")
-    d = _print_design(args.models, models)
+    d = _print_design(args.models, _models(args.models))
     for pair, how in d["pairs"].items():
         print(f"  {pair:24} {how}")
 
@@ -128,32 +221,45 @@ def cmd_pairs(args):
     import itertools
 
     from .diversity import pair_report
-    from .experiment import run_debate
+    from .experiment import estimate_cost, run
     from .llm import LLMClient
     from .store import PointInTimeStore
-    from .tasks import load_tasks
-    models = load_models()
-    unknown = [m for m in args.models if m not in models]
-    if unknown:
-        raise SystemExit(f"Not in models.toml: {unknown}")
+    models = _models(args.models)
     _print_design(args.models, models)
-    combos = list(itertools.combinations(args.models, 2))
-    dirs = {(a, b): RESULTS_DIR / f"{args.prefix}-{a}-{b}" for a, b in combos}
+    dirs = {(a, b): RESULTS_DIR / f"{args.prefix}-{a}-{b}"
+            for a, b in itertools.combinations(args.models, 2)}
     if not args.report_only:
-        tasks = load_tasks(Path(args.tasks))[: args.limit or None]
+        store = PointInTimeStore()
+        tasks = _pick_tasks(args, models, args.models, store)
+        hist = _histories({t.ticker for t in tasks})
+        # Round 0 is shared by every pair a model is in, so it is only paid for once.
+        solo = [(m, 0) for m in args.models]
+        first = estimate_cost(tasks, solo, 0, models, store, hist)
+        cost = first * (1 + args.rounds * (len(args.models) - 1))
+        print(f"{len(dirs)} pairs, {args.rounds} rounds, roughly ${cost:.2f}, "
+              f"shared budget ${args.budget:.2f}")
+        if args.dry_run:
+            return
         llm = LLMClient(models, args.budget, RESULTS_DIR / f"{args.prefix}-calls.jsonl")
-        store, hist = PointInTimeStore(), _histories({t.ticker for t in tasks})
-        print(f"{len(combos)} pairs x {len(tasks)} tasks x {args.rounds} rounds, "
-              f"shared budget ${args.budget}")
         for (a, b), d in dirs.items():
             print(f"Pair {a} + {b}")
+            d.mkdir(parents=True, exist_ok=True)
             llm.log_path = d / "llm_calls.jsonl"
-            run_debate(tasks, [(a, 0), (b, 0)], args.rounds, llm, store, hist,
-                       d / "predictions.jsonl", f"pair:{a}+{b}")
+            run(tasks, [(a, 0), (b, 0)], llm, store, hist, d / "predictions.jsonl",
+                f"pair:{a}+{b}", "debate", args.rounds)
         print(f"Spent ${llm.spent_usd:.3f}")
     report = pair_report({k: _load_rows(d) for k, d in dirs.items()}, models)
     print(json.dumps(report, indent=2))
     (RESULTS_DIR / f"{args.prefix}-report.json").write_text(json.dumps(report, indent=2))
+
+
+def _add_task_options(p, budget: float) -> None:
+    p.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
+    p.add_argument("--limit", type=int, default=0, help="sample this many tasks, spread over quarters")
+    p.add_argument("--window", choices=["all", "unseen"], default="all",
+                   help="unseen: only quarters after every model's training data ends")
+    p.add_argument("--budget", type=float, default=budget, help="USD cap")
+    p.add_argument("--dry-run", action="store_true", help="show the plan and rough cost, call nothing")
 
 
 def main(argv=None):
@@ -162,28 +268,35 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="era")
     sub = p.add_subparsers(required=True)
 
-    d = sub.add_parser("download", help="fetch SEC filings + XBRL facts")
+    d = sub.add_parser("download", help="fetch SEC filings and EPS history")
     d.add_argument("--tickers", nargs="*")
     d.add_argument("--since", default="2015-01-01")
+    d.add_argument("--facts-only", action="store_true", help="EPS history only (a minute, not an hour)")
     d.set_defaults(fn=cmd_download)
 
     t = sub.add_parser("tasks", help="build point-in-time prediction tasks")
     t.add_argument("--tickers", nargs="*")
     t.add_argument("--start", default="2018-01-01")
     t.add_argument("--end", default=date.today().isoformat())
-    t.add_argument("--out", default=str(DATA_DIR / "tasks.jsonl"))
+    t.add_argument("--upcoming", action="store_true", help="quarters that haven't been reported yet")
+    t.add_argument("--out")
     t.set_defaults(fn=cmd_tasks)
+
+    b = sub.add_parser("baselines", help="the scores a model has to beat (no API calls)")
+    b.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
+    b.add_argument("--since", help="only quarters ending after this date")
+    b.set_defaults(fn=cmd_baselines)
 
     r = sub.add_parser("run", help="run setup A, B or C")
     r.add_argument("--setup", choices=["A", "B", "C"], required=True)
     r.add_argument("--models", nargs="+", default=["fake"])
     r.add_argument("--samples", type=int, default=3)
-    r.add_argument("--protocol", choices=["independent", "debate"], default="independent")
-    r.add_argument("--rounds", type=int, default=2, help="debate revision rounds")
-    r.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
-    r.add_argument("--limit", type=int, default=0)
-    r.add_argument("--budget", type=float, default=2.0, help="USD cap for this run")
+    r.add_argument("--protocol", choices=["independent", "reflect", "debate"], default="independent")
+    r.add_argument("--rounds", type=int, default=2, help="revision rounds (reflect and debate)")
+    r.add_argument("--recall", action="store_true",
+                   help="closed book: no documents, ask what the model remembers")
     r.add_argument("--name", required=True)
+    _add_task_options(r, 2.0)
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("score", help="score a run against baselines")
@@ -194,6 +307,8 @@ def main(argv=None):
     c = sub.add_parser("compare", help="2x2: same vs different models, alone vs together")
     c.add_argument("--same", required=True, help="debate run using setup B")
     c.add_argument("--diverse", required=True, help="debate run using setup C")
+    c.add_argument("--same-reflect", help="reflect run using setup B")
+    c.add_argument("--diverse-reflect", help="reflect run using setup C")
     c.add_argument("--out")
     c.set_defaults(fn=cmd_compare)
 
@@ -209,14 +324,24 @@ def main(argv=None):
     pr.add_argument("--models", nargs="+", required=True)
     pr.add_argument("--rounds", type=int, default=2)
     pr.add_argument("--prefix", default="pair")
-    pr.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
-    pr.add_argument("--limit", type=int, default=0)
-    pr.add_argument("--budget", type=float, default=5.0, help="USD cap across ALL pairs")
     pr.add_argument("--report-only", action="store_true", help="skip running; just report")
+    _add_task_options(pr, 5.0)
     pr.set_defaults(fn=cmd_pairs)
 
+    lk = sub.add_parser("lock", help="freeze live forecasts before results come out")
+    lk.add_argument("name", help="the run's --name")
+    lk.add_argument("--tasks", default=str(DATA_DIR / "upcoming.jsonl"))
+    lk.set_defaults(fn=cmd_lock)
+
+    rs = sub.add_parser("resolve", help="mark locked forecasts once results are out")
+    rs.add_argument("name")
+    rs.set_defaults(fn=cmd_resolve)
+
     args = p.parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except ValueError as err:
+        raise SystemExit(f"Error: {err}")
 
 
 if __name__ == "__main__":

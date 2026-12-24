@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 RESULTS_DIR = ROOT / "results"
+FORECASTS_DIR = ROOT / "forecasts"
 CACHE_DIR = ROOT / ".llm_cache"
 
 
@@ -23,6 +24,16 @@ class ModelSpec:
     origin: str = ""    # where the lab is based, e.g. "US", "CN"
     weights: str = ""   # "open" or "closed"
     lab: str = ""       # who trained it, e.g. "Anthropic"
+    released: date | None = None
+    max_tokens: int = 8000   # includes hidden reasoning, so keep it generous
+    params: dict = field(default_factory=dict)  # sent as-is, e.g. temperature, extra_body
+
+    @property
+    def clean_after(self) -> date | None:
+        """Outcomes of quarters ending after this date can't be in the training data.
+        A model can't have trained on anything after its release, so an undocumented
+        cutoff falls back to the release date."""
+        return self.training_cutoff or self.released
 
     @property
     def is_fake(self) -> bool:
@@ -48,5 +59,8 @@ def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
             origin=m.get("origin", ""),
             weights=m.get("weights", ""),
             lab=m.get("lab", ""),
+            released=date.fromisoformat(m["released"]) if m.get("released") else None,
+            max_tokens=int(m.get("max_tokens", 8000)),
+            params=m.get("params", {}),
         )
     return out

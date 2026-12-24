@@ -1,135 +1,181 @@
-# Equity Research Agents
+# Do different AI models forecast better together?
 
-**Question:** when LLMs (Claude, gpt-oss, Qwen-Max, DeepSeek) forecast company earnings, does
-*working together* help, and does it help more when the models are *different*? Do models
-from different labs (US vs Chinese, closed vs open weights) have different blind spots?
+[![tests](https://github.com/isum386-boop/AI-agent-M-A-/actions/workflows/tests.yml/badge.svg)](https://github.com/isum386-boop/AI-agent-M-A-/actions/workflows/tests.yml)
 
-## Design: a 2x2 experiment
+Four LLMs read a company's SEC filings and forecast whether next quarter's earnings per share
+(EPS) will beat the same quarter last year. The experiment asks:
 
-|  | Same model (setup B: Claude x 3) | Different models (setup C: all four below) |
+1. **Does working together help**, or does a model improve just as much by taking a second look?
+2. **Does it help more when the models are different?**
+3. **Do models from different labs share blind spots** (US vs Chinese, open vs closed weights)?
+4. **Is any skill real**, or is the model remembering results it saw in training?
+
+**Status:** data, experiment and scoring are built and tested. No real model results yet.
+
+## The experiment
+
+```mermaid
+flowchart LR
+    F["SEC filings public<br/>before the quarter ends"] --> R0
+    subgraph R0["Round 0: everyone answers alone"]
+        direction TB
+        M1[Model 1] ~~~ M2[Model 2] ~~~ M3[Model 3]
+    end
+    R0 -->|"see each other's<br/>reasoning, names hidden"| D["Debate<br/>revise x 2"]
+    R0 -->|"look again,<br/>see nobody"| P["Reflect (placebo)<br/>revise x 2"]
+    D --> S["Compare with what<br/>the company reported"]
+    P --> S
+    R0 --> S
+```
+
+|  | Same model (Claude x 3) | Different models (all four) |
 |---|---|---|
-| **Alone** (debate round 0) | same_alone | diverse_alone |
-| **Together** (after R debate rounds) | same_together | diverse_together |
+| **Alone** (round 0) | same_alone | diverse_alone |
+| **Second look** (reflect) | same_reflect | diverse_reflect |
+| **Together** (debate) | same_together | diverse_together |
 
-**Debate protocol:** each analyst first answers alone (round 0). In each later round, it sees
-the other analysts' estimates and reasoning, anonymised and shuffled, and may revise.
-Round 0 is byte-for-byte the independent run (shared cache), so the alone/together
-comparison is paired on the same tasks.
+- **Hearing from colleagues** = together − second look. Comparing with *alone* would credit
+  teamwork for improvements that come from simply thinking twice.
+- **Interaction**: is that effect bigger when the models are different?
+- Round 0 is the same cached set of answers in both protocols, so every comparison is
+  made on the same tasks from the same starting point.
 
-Effects reported by `era compare`, with 95% bootstrap intervals:
-- **working together**, same model: same_together − same_alone
-- **working together**, different models: diverse_together − diverse_alone
-- **diversity, working alone**: diverse_alone − same_alone
-- **interaction**: does working together help *more* when the models are different?
-
-How the group changed its mind (`era score` → `debate`):
-- **flips:** forecasts that went from wrong to right, and from right to wrong
-- **herding:** when the most confident analyst wasn't the most accurate, which did the group follow?
-- **by model:** who revises most, and whether revising helps
-- **memorisation:** each model's round-0 accuracy before vs after its training cutoff
-
-## Different labs, different blind spots?
-
-A balanced 2x2 line-up, with a different lab in every cell:
+### Models
 
 | | Closed weights | Open weights |
 |---|---|---|
-| **US** | Claude (Anthropic) | gpt-oss (OpenAI, via a Western host) |
-| **CN** | Qwen-Max (Alibaba) | DeepSeek (via a Western host) |
+| **US** | Claude Sonnet 5.5 (Anthropic) | gpt-oss-120b (OpenAI) |
+| **China** | Qwen3.7-Max (Alibaba) | DeepSeek V4 Pro (DeepSeek) |
 
-So the six pairs split evenly: 2 share a country (but not weights), 2 share weights (but not a
-country), 2 share nothing. That separates a country effect from an open-vs-closed effect,
-which a line-up with all US models closed and all CN models open cannot do. Every pair is from
-different labs, so "same country" never just means "same lab".
-Check any line-up first (no API calls): `era design --models claude gpt_oss qwen_max deepseek`.
-GPT and open Qwen remain in `models.toml` as optional extras.
+Each cell is a different lab, so a country effect and an open-vs-closed effect can be told
+apart. Check any other line-up first: `era design --models ...` (no API calls).
 
-Qwen-Max has closed weights, so no Western host can run it and prompts go to Alibaba Cloud.
-Acceptable here because every input is a public SEC filing; say so in the write-up.
+Open-weight models are pinned to one US host. Qwen-Max can only be run by Alibaba, so its
+prompts go there; every input is a public filing.
 
-**`era errors <run>`** (no API calls): for every pair of models answering alone, the
-**shared error correlation**: on tasks with the same outcome, do they lean the same way?
-Near 1 = same blind spots, so averaging gains little. It then compares same-group pairs
-with cross-group pairs, by country and by weights separately.
+## The scores to beat
 
-> Why not plain error correlation? Each error is forecast − outcome, so every model's error
-> contains the same outcome term. In testing, independent *random* models showed 0.9 raw
-> error correlation. The shared measure removes the outcome first (random models: ≈ 0).
+Brier score, lower is better. No AI, only outcomes already reported at the time.
 
-**`era pairs --models claude gpt_oss qwen_max deepseek`**: debates every pair (6 pairs) on the same
-tasks, then asks whether pairs with fewer shared blind spots gain more from working together.
-Round 0 is reused from cache, so only the debate rounds cost money.
+| Baseline | All 1,716 tasks (2018–2026) | 57 tasks no model can have seen |
+|---|---|---|
+| Coin flip | 0.250 | 0.250 |
+| How often any firm's EPS rose, past year | 0.238 | 0.210 |
+| How often this firm's EPS has risen | 0.239 | 0.202 |
+| Persistence: a rise tends to follow a rise | **0.219** | 0.204 |
 
-**Caution:** balancing separates country from weights, but each cell is still one model, and
-models also differ in size, training data and cutoff. Describe US vs CN and open vs closed;
-don't claim either causes a gap. `era` warns when two labels split the models identically.
+EPS rose 63% of the time, so always saying "up" is right 63% of the time. Accuracy flatters;
+report skill against persistence. Reproduce with `era baselines` and
+`era baselines --since 2026-06-30`.
 
-Context, prompt and temperature are identical across all cells. Debate uses about
-(R+1)x the calls, so also run independent setup B with `--samples` set to match (compute-matched control).
+## Keeping it honest
 
-**Target (free data):** will quarter *q*'s diluted EPS beat the same quarter last year?
-Upgrade: with I/B/E/S via WRDS (check Durham library access), switch to "beat consensus".
-
-## Point-in-time rules (enforced in code, tested)
-- Every document has `available_at` = SEC acceptance timestamp. The store returns only documents
-  public strictly before `as_of` (`src/era/store.py`).
-- EPS history uses the **first-reported** figure, never later restatements (`src/era/tasks.py`).
-- `as_of` = quarter end; a task is rejected if its target was filed on or before `as_of`.
-- Baselines obey the same rules (`src/era/scoring.py`).
+| Risk | What the code does |
+|---|---|
+| Seeing the future | Documents are filtered by SEC acceptance time (`store.py`). Forecasts are dated at quarter end, before results exist |
+| Stock splits | Labels compare with last year's figure *as reprinted in the same filing*. Comparing first-reported figures says NVIDIA's EPS fell from 2.48 to 0.67 in 2024; it rose from 0.25 |
+| Memorised results | `--window unseen` keeps only quarters after every model's training data ends. `--recall` asks each model for the figure with no documents. Live forecasts settle it |
+| Overconfident error bars | Standard errors are clustered by firm and by quarter, because firms have bad quarters together |
+| Too little data | Every effect reports `detectable`, the smallest true effect the sample would usually pick up |
+| Mixed-up runs | Reusing a run name with different settings is refused |
 
 ## Quickstart
+
 ```bash
 uv venv && uv pip install -e ".[dev]"
-cp .env.example .env          # add SEC_USER_AGENT and API keys
-.venv/bin/pytest -q           # 26 tests, offline
-.venv/bin/era download --tickers AAPL MSFT JPM --since 2015-01-01
-.venv/bin/era tasks --tickers AAPL MSFT JPM --start 2018-01-01
-.venv/bin/era run --setup A --models fake --name dry-run --limit 5   # free, offline model
-.venv/bin/era score results/dry-run
 ```
-Real models: fill `models.toml` (pinned model IDs, documented training cutoffs, prices), then
-run the 2x2 on the same tasks:
 ```bash
-era run --setup B --models claude --protocol debate --rounds 2 --name same --limit 20 --budget 5
-era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --rounds 2 --name diverse --limit 20 --budget 5
-era compare --same results/same --diverse results/diverse
-era errors results/diverse
-era pairs --models claude gpt_oss qwen_max deepseek --rounds 2 --limit 20 --budget 10
+cp .env.example .env
 ```
-Omit `--tickers` to use the 50-stock `universe.txt`.
-
-## Layout
+Add your keys and `SEC_USER_AGENT` to `.env`, then fetch data (about 10 minutes per year of filings):
+```bash
+source .venv/bin/activate
 ```
-src/era/sec.py         SEC EDGAR download, MD&A + earnings-release extraction
-src/era/store.py       point-in-time document store (the anti-leakage layer)
-src/era/tasks.py       EPS history + prediction tasks
-src/era/llm.py         one interface for all models: cache, log, budget guard
-src/era/agents.py      single analyst agent (week 4: add specialists here)
-src/era/experiment.py  setups A / B / C; independent and debate protocols
-src/era/scoring.py     Brier, baselines, leakage split, debate analysis, 2x2 comparison
-src/era/diversity.py   shared blind spots between models; pairwise debate comparison
+```bash
+era download --since 2025-06-01
+```
+```bash
+era tasks && era baselines
 ```
 
-## Plan
-- [x] Wk 0–2: repo, data pipeline, point-in-time store, scoring harness, tests
-- [ ] Wk 2: fill `models.toml`; download the full universe; check data quality
-- [x] Debate protocol, herding analysis, 2x2 comparison
-- [x] Qwen; shared-blind-spot analysis; pairwise debates grouped by lab and weights
-- [x] Balanced line-up (US/CN x closed/open), `era design` check
-- [ ] Wk 3: setup A on ~50 tasks; read 10 rationales by hand; fix the prompt
-- [ ] Wk 4: 2x2 debate pilot (20 tasks); read the debate transcripts in `llm_calls.jsonl`
-- [ ] Wk 5: full 2x2 run, compute-matched control, leakage split
-- [ ] Wk 6: write-up with results, limitations, one headline number
+**Try it free** with the offline stand-in model, or see the plan and cost of a real run:
+```bash
+era run --setup A --limit 5 --name practice && era score results/practice
+```
+```bash
+era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --window unseen --name diverse --dry-run
+```
 
-## Known limitations (put these in the write-up)
-- Survivorship bias: `universe.txt` holds today's large caps.
-- Q4 is skipped: firms report Q4 only inside annual figures in the 10-K.
-- Class imbalance: in a smoke test, EPS rose year-on-year in 16 of 17 recent quarters, so
-  the base-rate baseline is hard to beat. Report Brier skill against it, not raw accuracy.
-- The 8-K press release is a proxy for earnings-call transcripts.
-- Training cutoffs are as documented by providers; models may have seen some later data.
-- Debate prompt wording is a design choice that can encourage or discourage agreement; report it.
-- Models in debate are anonymised, but they may still recognise each other's writing style.
-- One model per cell: US vs CN and open vs closed are separated, but each still rests on
-  two models, and size, data and cutoff differ (see above).
-- Shared blind spots need many tasks: with 28 tasks the 95% range is about ±0.4.
+### The main experiment
+Roughly $75 for all four runs on the 57 unseen tasks, or $25 with `--limit 20`. Run each with
+`--dry-run` first: it prints an estimate and calls nothing.
+```bash
+era run --setup B --models claude --protocol debate --window unseen --name same --budget 30
+```
+```bash
+era run --setup B --models claude --protocol reflect --window unseen --name same-reflect --budget 30
+```
+```bash
+era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --window unseen --name diverse --budget 20
+```
+```bash
+era run --setup C --models claude gpt_oss qwen_max deepseek --protocol reflect --window unseen --name diverse-reflect --budget 20
+```
+```bash
+era compare --same results/same --diverse results/diverse --same-reflect results/same-reflect --diverse-reflect results/diverse-reflect
+```
+For a pilot, add `--limit 20` to all four. Raising the limit later (same names) keeps those tasks.
+
+### Live forecasts
+Lock forecasts before companies report, and nobody can say the model remembered the answer.
+```bash
+era download --since 2026-06-01 && era tasks --upcoming
+```
+```bash
+era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --tasks data/upcoming.jsonl --name 2026q4 --budget 20
+```
+```bash
+era lock 2026q4
+```
+Commit and push `forecasts/2026q4`: GitHub then records when the forecasts were made. Once
+companies have reported:
+```bash
+era resolve 2026q4 && era score results/2026q4-resolved
+```
+
+### Other questions
+| Command | Answers |
+|---|---|
+| `era score <run>` | Does it beat the baselines? Who changed their mind, and did the group follow the most confident or the most accurate? |
+| `era errors <run>` | Do two models lean the same wrong way on tasks with the same outcome? |
+| `era pairs --models ...` | Which pairs gain most from debating? |
+| `era run --recall ...` | Which results has a model simply memorised? |
+
+> `era errors` doesn't use plain error correlation. Every model's error contains the same
+> outcome, so models guessing at random look 0.9 correlated. Removing the outcome first gives ≈ 0.
+
+## Limitations
+- **Small unseen sample.** 57 tasks from 3 quarters can only detect large effects. Each new
+  earnings season adds about 45 more.
+- **gpt-oss is a year older** than the other models, so a gap could be age rather than country
+  or openness. Each cell is one model: describe differences, don't claim what causes them.
+- **Undocumented cutoffs.** Alibaba and DeepSeek don't publish them, so release dates stand in.
+- **Survivorship.** `universe.txt` lists today's large companies.
+- **Q4 is derived** (full year minus nine months). Where companies also printed Q4, the
+  up/down label matched in 299 of 301 cases.
+- **One prompt.** Different debate wording could make models more or less willing to agree.
+- **Target.** "Beat last year" is easier than "beat analysts". With WRDS access, swap in I/B/E/S consensus.
+
+## Code
+```
+src/era/sec.py         download filings, find press releases, extract the MD&A
+src/era/store.py       only shows documents public before a date
+src/era/tasks.py       EPS history, stock splits, Q4, labels, sampling
+src/era/llm.py         one interface to every model: cache, retries, log, budget
+src/era/agents.py      prompts and reading the answers
+src/era/experiment.py  who answers x how they work together
+src/era/stats.py       clustered standard errors
+src/era/scoring.py     baselines, skill, memorisation, debate analysis, the 2x2
+src/era/diversity.py   shared blind spots; pairwise debates; line-up check
+src/era/live.py        lock forecasts, then mark them
+```

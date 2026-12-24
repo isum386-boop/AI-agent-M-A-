@@ -1,8 +1,8 @@
+import random
+
 import pytest
 
 from era.config import ModelSpec
-import random
-
 from era.diversity import corr, error_correlations, forecast_table, pair_report, shared_error_corr
 
 Y = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0]

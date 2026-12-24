@@ -16,12 +16,12 @@ labels be told apart?
 from __future__ import annotations
 
 import itertools
-import random
 import statistics
 from collections import defaultdict
 
 from .config import ModelSpec
-from .scoring import _sq, bootstrap_mean_ci
+from .scoring import _sq
+from .stats import clusters_of, mean_ci
 
 GROUP_ATTRS = ("origin", "weights", "lab")
 
@@ -40,10 +40,12 @@ def _model_of(label: str) -> str:
 
 
 def forecast_table(rows: list[dict]) -> tuple[dict[str, dict[str, float]], dict[str, int]]:
-    """label -> {task_id: probability}, plus task_id -> outcome."""
+    """label -> {task_id: probability}, plus task_id -> outcome. Unresolved tasks are left out."""
     probs: dict[str, dict[str, float]] = defaultdict(dict)
     outcomes = {}
     for r in rows:
+        if r["label"] is None:
+            continue
         outcomes[r["task_id"]] = r["label"]
         ms = round0_members(r)
         for lab, m in zip(_labels(ms), ms):
@@ -64,20 +66,6 @@ def corr(xs: list[float], ys: list[float]) -> float | None:
     return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (sxx * syy) ** 0.5
 
 
-def _boot_ci(stat, n: int, n_boot: int = 1000, seed: int = 0) -> list[float] | None:
-    """95% interval for a statistic of resampled task indices."""
-    rng = random.Random(seed)
-    vals = []
-    for _ in range(n_boot):
-        v = stat([rng.randrange(n) for _ in range(n)])
-        if v is not None:
-            vals.append(v)
-    if len(vals) < n_boot // 2:
-        return None
-    vals.sort()
-    return [round(vals[int(0.025 * len(vals))], 3), round(vals[int(0.975 * len(vals)) - 1], 3)]
-
-
 def _r(x: float | None, k: int = 3) -> float | None:
     return None if x is None else round(x, k)
 
@@ -85,6 +73,18 @@ def _r(x: float | None, k: int = 3) -> float | None:
 def _attr(models: dict[str, ModelSpec], label: str, attr: str) -> str:
     spec = models.get(_model_of(label))
     return getattr(spec, attr, "") if spec else ""
+
+
+def _demean(ps: list[float], ys: list[int]) -> list[float]:
+    """Subtract the model's average forecast among tasks with the same outcome."""
+    out = list(ps)
+    for c in (0, 1):
+        idx = [i for i, y in enumerate(ys) if y == c]
+        if idx:
+            m = statistics.fmean(ps[i] for i in idx)
+            for i in idx:
+                out[i] = ps[i] - m
+    return out
 
 
 def shared_error_corr(pa: list[float], pb: list[float], ys: list[int]) -> float | None:
@@ -95,33 +95,35 @@ def shared_error_corr(pa: list[float], pb: list[float], ys: list[int]) -> float 
     Instead, demean each model's forecasts within the y=1 tasks and within the y=0 tasks,
     then correlate. This asks: on tasks with the same outcome, do they lean the same way?
     """
-    def demean(ps):
-        out = list(ps)
-        for c in (0, 1):
-            idx = [i for i, y in enumerate(ys) if y == c]
-            if idx:
-                m = statistics.fmean(ps[i] for i in idx)
-                for i in idx:
-                    out[i] = ps[i] - m
-        return out
-    return corr(demean(pa), demean(pb))
+    return corr(_demean(pa, ys), _demean(pb, ys))
 
 
-def _pair_stats(pa: dict[str, float], pb: dict[str, float], y: dict[str, int]) -> dict | None:
+def _corr_contributions(pa: list[float], pb: list[float], ys: list[int]) -> list[float] | None:
+    """One value per task whose average is the shared error correlation, so the correlation
+    gets the same clustered interval as any other average (its influence function)."""
+    a, b = _demean(pa, ys), _demean(pb, ys)
+    r = corr(a, b)
+    if r is None:
+        return None
+    sa, sb = statistics.pstdev(a), statistics.pstdev(b)
+    za, zb = [x / sa for x in a], [x / sb for x in b]
+    return [x * y - r / 2 * (x * x + y * y) + r for x, y in zip(za, zb)]
+
+
+def _pair_stats(pa: dict[str, float], pb: dict[str, float], y: dict[str, int],
+                rows: dict[str, dict]) -> dict | None:
     ids = sorted(pa.keys() & pb.keys())
     if len(ids) < 3:
         return None
     fa, fb, ys = [pa[i] for i in ids], [pb[i] for i in ids], [y[i] for i in ids]
     wa = [(p > 0.5) != bool(o) for p, o in zip(fa, ys)]
     wb = [(p > 0.5) != bool(o) for p, o in zip(fb, ys)]
-
-    def boot(idx):
-        return shared_error_corr([fa[k] for k in idx], [fb[k] for k in idx], [ys[k] for k in idx])
-
+    parts = _corr_contributions(fa, fb, ys)
+    est = mean_ci(parts, clusters_of([rows[i] for i in ids]), 3) if parts else {}
     return {
         "n": len(ids),
-        "shared_error_corr": _r(shared_error_corr(fa, fb, ys)),
-        "shared_error_corr_ci95": _boot_ci(boot, len(ids)),
+        "shared_error_corr": est.get("mean"),
+        "shared_error_corr_ci95": est.get("ci95"),
         "raw_error_corr": _r(corr([p - o for p, o in zip(fa, ys)], [p - o for p, o in zip(fb, ys)])),
         "both_wrong": _r(statistics.fmean(a and b for a, b in zip(wa, wb))),
         "both_wrong_if_independent": _r(statistics.fmean(wa) * statistics.fmean(wb)),
@@ -168,11 +170,18 @@ def design_summary(names: list[str], models: dict[str, ModelSpec]) -> dict:
     warn = collinearity_warning(names, models)
     if warn:
         problems.append(warn)
+    dates = {n: models[n].released for n in names if n in models and models[n].released}
+    if len(dates) > 1:
+        old, new = min(dates, key=dates.get), max(dates, key=dates.get)
+        months = round((dates[new] - dates[old]).days / 30.4)
+        if months > 9:
+            problems.append(f"{old} is {months} months older than {new}, so differences between "
+                            "models may just be age")
     return {"grid": grid, "balanced": not empty and len(origins) > 1 and len(weights) > 1,
             "pairs": pairs, "problems": problems}
 
 
-def _group_contrast(probs, y, names, models, attr) -> dict | None:
+def _group_contrast(probs, y, rows, names, models, attr) -> dict | None:
     pairs = list(itertools.combinations(names, 2))
     tag = {n: _attr(models, n, attr) for n in names}
     if not all(tag.values()):
@@ -184,34 +193,32 @@ def _group_contrast(probs, y, names, models, attr) -> dict | None:
     ids = sorted(set.intersection(*(set(probs[n]) for n in names)))
     if len(ids) < 3:
         return None
-    fc = {n: [probs[n][i] for i in ids] for n in names}
     ys = [y[i] for i in ids]
 
-    def diff(idx):
-        yy = [ys[k] for k in idx]
-        def c(a, b):
-            return shared_error_corr([fc[a][k] for k in idx], [fc[b][k] for k in idx], yy)
-        cw, cc = [c(a, b) for a, b in within], [c(a, b) for a, b in cross]
-        if None in cw or None in cc:
-            return None
-        return statistics.fmean(cw) - statistics.fmean(cc)
+    def average(group):
+        parts = [_corr_contributions([probs[a][i] for i in ids], [probs[b][i] for i in ids], ys)
+                 for a, b in group]
+        return None if None in parts else [statistics.fmean(col) for col in zip(*parts)]
 
-    full = diff(list(range(len(ids))))
+    w, c = average(within), average(cross)
+    if w is None or c is None:
+        return None
+    est = mean_ci([x - z for x, z in zip(w, c)], clusters_of([rows[i] for i in ids]), 3)
     return {"groups": {n: tag[n] for n in names},
             "within_pairs": ["|".join(p) for p in within],
             "cross_pairs": ["|".join(p) for p in cross],
             "n_tasks": len(ids),
-            "within_minus_cross_shared_error_corr": _r(full),
-            "ci95": _boot_ci(diff, len(ids))}
+            "within_minus_cross_shared_error_corr": est["mean"], "ci95": est["ci95"]}
 
 
 def error_correlations(rows: list[dict], models: dict[str, ModelSpec]) -> dict:
     """Positive within_minus_cross = models in the same group share more of their mistakes."""
     probs, y = forecast_table(rows)
+    by_id = {r["task_id"]: r for r in rows}
     names = sorted(probs)
     pairs = {}
     for a, b in itertools.combinations(names, 2):
-        st = _pair_stats(probs[a], probs[b], y)
+        st = _pair_stats(probs[a], probs[b], y, by_id)
         if st:
             pairs[f"{a}|{b}"] = st
     out: dict = {"how_to_read": (
@@ -220,7 +227,7 @@ def error_correlations(rows: list[dict], models: dict[str, ModelSpec]) -> dict:
         "raw_error_corr is shown for reference only: the shared outcome inflates it. "
         "within_minus_cross > 0 = models in the same group share more blind spots."), "pairs": pairs, "groups": {}}
     for attr in GROUP_ATTRS:
-        g = _group_contrast(probs, y, names, models, attr)
+        g = _group_contrast(probs, y, by_id, names, models, attr)
         if g:
             out["groups"][attr] = g
     warn = collinearity_warning(names, models)
@@ -233,7 +240,7 @@ def pair_report(rows_by_pair: dict[tuple[str, str], list[dict]],
                 models: dict[str, ModelSpec]) -> dict:
     """Compare pairwise debates on the tasks every pair completed."""
     valid = {pair: {r["task_id"]: r for r in rows
-                    if all(x["p"] is not None for x in r["rounds"])}
+                    if r["label"] is not None and all(x["p"] is not None for x in r["rounds"])}
              for pair, rows in rows_by_pair.items()}
     valid = {k: v for k, v in valid.items() if v}
     if not valid:
@@ -246,16 +253,17 @@ def pair_report(rows_by_pair: dict[tuple[str, str], list[dict]],
         r = rows[i]
         return _sq(r["rounds"][-1]["p"], r["label"]) - _sq(r["rounds"][0]["p"], r["label"])
 
+    clusters = clusters_of([next(iter(valid.values()))[i] for i in ids])
     table = []
     for (a, b), rows in valid.items():
         sub = [rows[i] for i in ids]
         probs, y = forecast_table(sub)
-        st = _pair_stats(probs.get(a, {}), probs.get(b, {}), y) or {}
+        st = _pair_stats(probs.get(a, {}), probs.get(b, {}), y, rows) or {}
         table.append({
             "pair": f"{a}+{b}",
             "brier_alone": round(statistics.fmean(_sq(r["rounds"][0]["p"], r["label"]) for r in sub), 4),
             "brier_together": round(statistics.fmean(_sq(r["rounds"][-1]["p"], r["label"]) for r in sub), 4),
-            "effect_of_working_together": bootstrap_mean_ci([delta(rows, i) for i in ids]),
+            "effect_of_working_together": mean_ci([delta(rows, i) for i in ids], clusters),
             "round0_shared_error_corr": st.get("shared_error_corr"),
             **{f"same_{attr}": _attr(models, a, attr) == _attr(models, b, attr) != ""
                for attr in GROUP_ATTRS},
@@ -273,7 +281,7 @@ def pair_report(rows_by_pair: dict[tuple[str, str], list[dict]],
                         - statistics.fmean(delta(valid[p], i) for p in same) for i in ids]
             summary[attr] = {"same_group_pairs": ["+".join(p) for p in same],
                              "different_group_pairs": ["+".join(p) for p in diff],
-                             "different_minus_same_effect": bootstrap_mean_ci(per_task)}
+                             "different_minus_same_effect": mean_ci(per_task, clusters)}
     names = sorted({m for p in valid for m in p})
     out = {"how_to_read": (
         "effect_of_working_together < 0 = debate lowered Brier (helped). "

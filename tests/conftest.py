@@ -1,29 +1,36 @@
 import json
-from datetime import date
 
 import pytest
 
 
-def _eps(start, end, val, filed, form="10-Q"):
-    return {"start": start, "end": end, "val": val, "filed": filed, "form": form, "accn": f"acc-{end}-{filed}"}
+def entry(start, end, val, filed, form="10-Q", accn=None):
+    return {"start": start, "end": end, "val": val, "filed": filed, "form": form,
+            "accn": accn or f"acc-{filed}"}
+
+
+def facts_from(eps, shares=()):
+    gaap = {"EarningsPerShareDiluted": {"units": {"USD/shares": list(eps)}}}
+    if shares:
+        gaap["WeightedAverageNumberOfDilutedSharesOutstanding"] = {"units": {"shares": list(shares)}}
+    return {"facts": {"us-gaap": gaap}}
 
 
 @pytest.fixture
 def facts():
-    """Two years of quarters for a fake firm, including a later restatement and a YTD figure."""
-    e = [
-        _eps("2022-01-01", "2022-03-31", 1.00, "2022-05-01"),
-        _eps("2022-04-01", "2022-06-30", 1.10, "2022-08-01"),
-        _eps("2022-07-01", "2022-09-30", 1.20, "2022-11-01"),
-        _eps("2023-01-01", "2023-03-31", 1.30, "2023-05-01"),
-        _eps("2023-04-01", "2023-06-30", 1.00, "2023-08-01"),
-        _eps("2023-07-01", "2023-09-30", 1.50, "2023-11-01"),
-        # restatement of Q1 2022 filed a year later: must be IGNORED (not first-reported)
-        _eps("2022-01-01", "2022-03-31", 9.99, "2023-05-01"),
+    """Two years of quarters for a fake firm. Each 2023 filing reprints its 2022 comparative."""
+    return facts_from([
+        entry("2022-01-01", "2022-03-31", 1.00, "2022-05-01"),
+        entry("2022-04-01", "2022-06-30", 1.10, "2022-08-01"),
+        entry("2022-07-01", "2022-09-30", 1.20, "2022-11-01"),
+        entry("2023-01-01", "2023-03-31", 1.30, "2023-05-01"),
+        entry("2022-01-01", "2022-03-31", 1.00, "2023-05-01"),
+        entry("2023-04-01", "2023-06-30", 1.00, "2023-08-01"),
+        entry("2022-04-01", "2022-06-30", 1.10, "2023-08-01"),
+        entry("2023-07-01", "2023-09-30", 1.50, "2023-11-01"),
+        entry("2022-07-01", "2022-09-30", 1.20, "2023-11-01"),
         # six-month year-to-date figure: must be ignored (not a quarter)
-        _eps("2023-01-01", "2023-06-30", 2.30, "2023-08-01"),
-    ]
-    return {"facts": {"us-gaap": {"EarningsPerShareDiluted": {"units": {"USD/shares": e}}}}}
+        entry("2023-01-01", "2023-06-30", 2.30, "2023-08-01"),
+    ])
 
 
 @pytest.fixture
