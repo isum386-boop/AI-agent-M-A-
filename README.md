@@ -17,7 +17,7 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 ```mermaid
 flowchart LR
     F["SEC filings public<br/>before the quarter ends"] --> R0
-    subgraph R0["Round 0: everyone answers alone"]
+    subgraph R0["Round 0: alone"]
         direction TB
         M1[Model 1] ~~~ M2[Model 2] ~~~ M3[Model 3]
     end
