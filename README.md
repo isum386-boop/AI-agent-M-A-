@@ -87,7 +87,7 @@ uv venv && uv pip install -e ".[dev]"
 ```bash
 cp .env.example .env
 ```
-Add your keys and `SEC_USER_AGENT` to `.env`, then fetch data (about 10 minutes per year of filings):
+Add an OpenRouter key (it covers all four models) and `SEC_USER_AGENT` to `.env`, then fetch data (about 10 minutes per year of filings):
 ```bash
 source .venv/bin/activate
 ```

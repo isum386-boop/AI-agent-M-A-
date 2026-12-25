@@ -16,8 +16,9 @@
 
 [models.claude]
 # Claude rejects any `temperature`, so none is sent. The others get 1.0, which is their
-# standard setting too.
-litellm_id = "anthropic/claude-sonnet-5-5"
+# standard setting too. Bought through OpenRouter (same price) so one key covers every model;
+# to use an Anthropic key instead: litellm_id = "anthropic/claude-sonnet-5-5" and no params.
+litellm_id = "openrouter/anthropic/claude-sonnet-5.5"
 training_cutoff = "2026-06-30"
 released = "2026-09-28"
 input_per_mtok = 2.0
@@ -25,6 +26,8 @@ output_per_mtok = 10.0
 origin = "US"
 weights = "closed"
 lab = "Anthropic"
+[models.claude.params]
+extra_body = { provider = { only = ["anthropic"], allow_fallbacks = false } }
 
 [models.gpt_oss]
 # OpenAI's open-weight model. A year older than the others: `era design` flags it.
