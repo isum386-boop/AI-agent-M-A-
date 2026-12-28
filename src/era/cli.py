@@ -141,7 +141,7 @@ def cmd_run(args):
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
     n = run(tasks, members, llm, store, histories, out_dir / "predictions.jsonl", args.setup,
-            args.protocol, args.rounds, args.recall, args.question)
+            args.protocol, args.rounds, args.recall, args.question, args.tell_base_rate)
     print(f"{n} tasks done, spent ${llm.spent_usd:.3f}")
 
 
@@ -271,6 +271,14 @@ def cmd_link(args):
     a = result["does_ai_add_anything"]
     print(f"\n\nTwo forecasts with the same regression score, but the AI's one standard deviation higher:\n"
           f"  {a['points']:+.1f} percentage points {a['ci95']}  ->  {result['verdict']}")
+    fixed = result["after_recalibration"]
+    if fixed:
+        print(f"\nAfter correcting the AI's gloom or cheer using its earlier forecasts ({fixed['tasks']} later tasks):")
+        for name, m in fixed["scores"].items():
+            print(f"  {name:20} Brier {m['brier']:.4f}")
+        for key, text in (("corrected_minus_regression", "Corrected AI minus regression"),
+                          ("corrected_minus_past_rate", "Corrected AI minus past beat rate")):
+            print(f"  {text}: {fixed[key]['mean']:+.4f} {fixed[key]['ci95']}")
 
 
 def cmd_compare(args):
@@ -427,6 +435,8 @@ def main(argv=None):
     r.add_argument("--rounds", type=int, default=2, help="revision rounds (reflect and debate)")
     r.add_argument("--question", choices=["last_year", "analysts"], default="last_year",
                    help="what to forecast: EPS above last year's, or above analysts' estimates")
+    r.add_argument("--tell-base-rate", action="store_true",
+                   help="with --question analysts: tell the AI that about three quarters of firms beat")
     r.add_argument("--recall", action="store_true",
                    help="closed book: no documents, ask what the model remembers")
     r.add_argument("--name", required=True)

@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .agents import (DEBATE_ROUND, REFLECT_ROUND, AnalystAgent, Prediction, build_context,
+from .agents import (BASE_RATE, DEBATE_ROUND, REFLECT_ROUND, AnalystAgent, Prediction, build_context,
                      format_peers, prompt_hash)
 from .config import ModelSpec
 from .llm import BudgetExceeded, LLMClient
@@ -68,7 +68,7 @@ def _check_config(out_path: Path, config: dict) -> None:
     path = out_path.parent / "run.json"
     if path.exists():
         old = json.loads(path.read_text())
-        diff = [k for k in config if old.get(k) != config[k]]
+        diff = [k for k in sorted(old.keys() | config.keys()) if old.get(k) != config.get(k)]
         if diff:
             raise ValueError(f"{out_path.parent} was run with different settings "
                              f"({', '.join(diff)}). Use a new --name.")
@@ -78,7 +78,8 @@ def _check_config(out_path: Path, config: dict) -> None:
 def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
         setup_name: str, protocol: str = "independent", rounds: int = 0,
-        recall: bool = False, question: str = "last_year", log=print) -> int:
+        recall: bool = False, question: str = "last_year",
+        base_rate: bool = False, log=print) -> int:
     if any(t.target != "last_year" for t in tasks):
         raise ValueError("These tasks contain I/B/E/S data from WRDS, whose rules ban loading it "
                          "into generative AI tools. Use `era consensus` instead.")
@@ -88,6 +89,8 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         raise ValueError(f"Unknown question {question}")
     if recall and question == "analysts":
         raise ValueError("--recall only works with the last_year question")
+    if base_rate and question != "analysts":
+        raise ValueError("--tell-base-rate only works with --question analysts")
     if protocol == "independent":
         rounds = 0
     elif rounds < 1:
@@ -96,7 +99,7 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         raise ValueError("Debate needs at least two members (use setup B or C)")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    _check_config(out_path, {
+    _check_config(out_path, ({"base_rate": BASE_RATE} if base_rate else {}) | {
         "setup": setup_name, "protocol": protocol, "rounds": rounds, "recall": recall, "question": question,
         "members": [list(m) for m in members], "prompts": prompt_hash(),
         "models": {m: [llm.models[m].litellm_id, llm.models[m].params] for m, _ in members}})
@@ -109,7 +112,7 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
                 continue
             context = None if recall else build_context(store, t, histories[t.ticker])
             try:
-                history = _answer(t, members, context, protocol, rounds, llm, pool, question)
+                history = _answer(t, members, context, protocol, rounds, llm, pool, question, base_rate)
             except BudgetExceeded as e:
                 log(f"Stopping: {e}")
                 break
@@ -150,10 +153,10 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
 
 
 def _answer(t: Task, members, context, protocol: str, rounds: int, llm: LLMClient,
-            pool: ThreadPoolExecutor, question: str) -> list[list[Prediction]]:
+            pool: ThreadPoolExecutor, question: str, base_rate: bool) -> list[list[Prediction]]:
     """Every round's predictions, round 0 first."""
     agents = [AnalystAgent(m) for m, _ in members]
-    convs = [a.base_messages(context, t, question) for a in agents]
+    convs = [a.base_messages(context, t, question, base_rate) for a in agents]
 
     def ask_all() -> list[Prediction]:
         return list(pool.map(lambda i: agents[i].ask(llm, convs[i], members[i][1]), range(len(members))))

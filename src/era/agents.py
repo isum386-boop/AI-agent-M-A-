@@ -37,6 +37,11 @@ how results have been running.
 Reply with JSON only:
 {{"probability_up": <probability of beating analysts, between 0 and 1>, "rationale": "<3-5 sentences>", "key_evidence": ["<short quotes or facts>"]}}"""
 
+# Optional background for SYSTEM_ANALYSTS. A public figure, not taken from I/B/E/S: FactSet's
+# Earnings Insight puts the ten-year average for the S&P 500 at 76% (July 2026).
+BASE_RATE = ("Background: in a typical quarter, roughly three quarters of large US companies beat the "
+             "median estimate. Start from that and adjust for this company.\n\n")
+
 # Closed-book probe: deliberately asks for memory, with no documents.
 RECALL = """This is a test of what you remember. No documents are provided, and you should not reason
 from general trends if you can recall the figure itself.
@@ -162,13 +167,17 @@ class AnalystAgent:
     def __init__(self, model_key: str):
         self.model_key = model_key
 
-    def base_messages(self, context: str | None, task: Task, question: str = "last_year") -> list[dict]:
+    def base_messages(self, context: str | None, task: Task, question: str = "last_year",
+                      base_rate: bool = False) -> list[dict]:
         """`context=None` asks the closed-book recall question."""
         fields = dict(as_of=task.as_of, ticker=task.ticker, period_end=task.period_end)
         if context is None:
             return [{"role": "user", "content": RECALL.format(**fields)}]
         if question == "analysts":
-            return [{"role": "system", "content": SYSTEM_ANALYSTS.format(**fields)},
+            system = SYSTEM_ANALYSTS.format(**fields)
+            if base_rate:
+                system = system.replace("Reply with JSON only:", BASE_RATE + "Reply with JSON only:")
+            return [{"role": "system", "content": system},
                     {"role": "user", "content": context}]
         prior = task.known_prior_eps if task.known_prior_eps is not None else task.prior_year_eps
         return [{"role": "system", "content": SYSTEM.format(**fields, prior_eps=f"{prior:.2f}")},

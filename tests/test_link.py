@@ -7,7 +7,8 @@ import pytest
 
 from era.config import load_models
 from era.experiment import run
-from era.link import link, ranking
+from era.agents import AnalystAgent
+from era.link import link, ranking, recalibrate
 from era.llm import LLMClient
 from era.store import PointInTimeStore
 from era.tasks import Task, build_tasks, quarterly_eps
@@ -75,3 +76,39 @@ def test_ranking_ignores_overall_pessimism():
     ys = [1, 1, 0, 1, 0]
     assert ranking([0.9, 0.8, 0.3, 0.7, 0.2], ys) == ranking([0.45, 0.4, 0.15, 0.35, 0.1], ys) == 1
     assert ranking([0.5] * 5, ys) == 0.5 and ranking([0.5], [1]) is None
+
+
+def _gloomy_world():
+    """An AI that ranks firms well but is far too pessimistic."""
+    rows, tasks, reg = _world(1.0)
+    for r in rows:
+        r["p"] = _p(math.log(r["p"] / (1 - r["p"])) - 2)
+    return rows, tasks, reg
+
+
+def test_recalibration_fixes_gloom_without_changing_the_ranking():
+    rows, tasks, reg = _gloomy_world()
+    a = link(rows, tasks, reg, load_models())["after_recalibration"]
+    assert a["scores"]["AI, corrected"]["brier"] < a["scores"]["AI, as it came"]["brier"] - 0.05
+    assert a["corrected_minus_past_rate"]["ci95"][1] < 0  # its ranking is worth something
+    ps = [r["p"] for r in rows]
+    fixed, _ = recalibrate(tasks, ps)
+    last = [i for i, t in enumerate(tasks) if t.period_end == ENDS[-1]]
+    assert sorted(last, key=lambda i: ps[i]) == sorted(last, key=lambda i: fixed[tasks[i].task_id])
+
+
+def test_recalibration_only_learns_from_published_results():
+    rows, tasks, _ = _gloomy_world()
+    ps, day = [r["p"] for r in rows], date(2025, 6, 30)
+    flipped = [t if t.reported_on < day else Task(**{**t.__dict__, "label": 1 - t.label}) for t in tasks]
+    a, b = recalibrate(tasks, ps)[0], recalibrate(flipped, ps)[0]
+    ids = [t.task_id for t in tasks if t.period_end == day]
+    assert ids and all(a[i] == b[i] for i in ids)
+
+
+def test_base_rate_hint_is_optional(facts):
+    t = build_tasks(quarterly_eps(facts, "FAKE"), date(2023, 1, 1), date(2023, 12, 31))[0]
+    plain, told = (AnalystAgent("fake").base_messages("docs", t, "analysts", hint)[0]["content"]
+                   for hint in (False, True))
+    assert "three quarters" not in plain and "three quarters" in told
+    assert told.index("three quarters") < told.index("Reply with JSON only")

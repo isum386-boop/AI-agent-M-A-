@@ -191,6 +191,17 @@ after its training ended, and forecast whether each firm would beat analysts.
   in June 2024, which leaves enough unseen results to test on. A newer model might do better. The
   AI also wasn't told that firms usually beat, which the regression learns from past results.
 
+### Can the gloom be fixed?
+
+Two ways, both in the code:
+
+- **Correct it afterwards.** `era link` fits a small regression of what happened on what the AI
+  said, using only its earlier forecasts, and applies it to the later ones. That fixes how high
+  the forecasts are, but not which firm is ranked above which.
+- **Tell it the base rate.** `--tell-base-rate` adds one sentence of background: roughly three
+  quarters of large US firms beat (a public FactSet average, not I/B/E/S data). This is a second
+  attempt on the same quarters, so report it next to the first, not instead of it.
+
 ### How the comparison works
 
 `era link` asks three questions:

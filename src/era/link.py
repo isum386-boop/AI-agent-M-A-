@@ -19,12 +19,15 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+import numpy as np
+
 from .config import ModelSpec
-from .regression import Plan, effects
+from .regression import Logit, Plan, effects
 from .scoring import exposure, metrics
 from .stats import mean_ci
 from .tasks import Task, quarter_of
 
+MIN_HISTORY = 60  # past results needed before correcting a forecast
 MATCH_DAYS = 15  # I/B/E/S rounds a quarter's end to the end of the month
 BOTH = Plan({"regression": ("the regression's forecast", 1, ""), "ai": ("the AI's forecast", 1, "")}, "")
 
@@ -49,6 +52,51 @@ def ranking(ps: list[float], ys: list[int]) -> float | None:
     if not wins or not losses:
         return None
     return sum((w > l) + 0.5 * (w == l) for w in wins for l in losses) / (len(wins) * len(losses))
+
+
+def recalibrate(tasks: list[Task], ps: list[float]) -> tuple[dict[str, float], dict[str, float]]:
+    """Correct a forecaster that is always too gloomy (or too cheerful), using its own past.
+
+    For each quarter, fit   chance of success = logistic(a + b x log-odds of its forecast)
+    on its earlier forecasts whose results are already out, then apply that to the new ones.
+    `a` shifts every forecast up or down; `b` stretches or shrinks them. It can fix how high
+    the forecasts are, but not which firm is ranked above which.
+
+    Returns (corrected forecasts, the past success rate on its own), for quarters with enough
+    history. The second shows whether anything is left once the gloom is gone.
+    """
+    quarters: dict[str, list[int]] = defaultdict(list)
+    for i, t in enumerate(tasks):
+        quarters[quarter_of(t.period_end)].append(i)
+    fixed, rate = {}, {}
+    for idx in quarters.values():
+        first = min(tasks[i].as_of for i in idx)
+        past = [i for i, t in enumerate(tasks) if t.reported_on < first]
+        if len(past) < MIN_HISTORY:
+            continue
+        x = np.array([[_log_odds(p)] for p in ps])
+        y = np.array([tasks[i].label for i in past], dtype=float)
+        model = Logit(1.0).fit(x[past], y)
+        for i, p in zip(idx, model.predict(x[idx])):
+            fixed[tasks[i].task_id], rate[tasks[i].task_id] = float(p), (y.sum() + 1) / (len(y) + 2)
+    return fixed, rate
+
+
+def _after_recalibration(tasks: list[Task], ps: list[float], regression: dict[str, float]) -> dict | None:
+    fixed, rate = recalibrate(tasks, ps)
+    keep = [(t, p) for t, p in zip(tasks, ps) if t.task_id in fixed]
+    if len(keep) < 30:
+        return None
+    ys = [t.label for t, _ in keep]
+    clusters = {"firms": [t.ticker for t, _ in keep], "quarters": [quarter_of(t.period_end) for t, _ in keep]}
+    sets = {"regression": [regression[t.task_id] for t, _ in keep], "AI, corrected": [fixed[t.task_id] for t, _ in keep],
+            "past beat rate only": [rate[t.task_id] for t, _ in keep], "AI, as it came": [p for _, p in keep]}
+
+    def gap(a: str, b: str) -> dict:
+        return mean_ci([(p - y) ** 2 - (q - y) ** 2 for p, q, y in zip(sets[a], sets[b], ys)], clusters)
+    return {"tasks": len(keep), "scores": {k: metrics(v, ys) for k, v in sets.items()},
+            "corrected_minus_regression": gap("AI, corrected", "regression"),
+            "corrected_minus_past_rate": gap("AI, corrected", "past beat rate only")}
 
 
 def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
@@ -96,4 +144,5 @@ def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
             "ranking": {k: round(r, 3) if (r := ranking(v, ys)) is not None else None for k, v in ps.items()},
             "scores": {k: metrics(v, ys) for k, v in ps.items()},
             "ai_minus_regression": versus("AI"), "average_minus_regression": versus("average of the two"),
-            "does_ai_add_anything": adds, "verdict": verdict}
+            "does_ai_add_anything": adds, "verdict": verdict,
+            "after_recalibration": _after_recalibration(chosen, ps["AI"], regression)}
