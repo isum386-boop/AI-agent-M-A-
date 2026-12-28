@@ -9,6 +9,7 @@ dependencies = [
   "beautifulsoup4>=4.12",
   "lxml>=5.0",
   "python-dotenv>=1.0",
+  "numpy>=1.26",
 ]
 
 [project.optional-dependencies]

@@ -114,13 +114,16 @@ def _alone(row: dict) -> list[dict]:
     return row["rounds"][0]["members"] if "rounds" in row else row["members"]
 
 
-def score(rows: list[dict], tasks: list[Task], models: dict[str, ModelSpec]) -> dict:
+def score(rows: list[dict], tasks: list[Task], models: dict[str, ModelSpec],
+          regression: dict[str, float] | None = None) -> dict:
     waiting = sum(r["label"] is None for r in rows)
     rows = [r for r in rows if r["label"] is not None]
     valid = [r for r in rows if r["p"] is not None]
     if not valid:
         return {"n": 0, "waiting_for_results": waiting}
     base = baselines(tasks)
+    if regression and all(r["task_id"] in regression for r in rows):
+        base["regression"] = regression  # the toughest benchmark: see regression.py
     ys = [r["label"] for r in valid]
     calls = [m for r in rows for x in r.get("rounds", [r]) for m in x["members"]]
     report = {"setup": metrics([r["p"] for r in valid], ys),

@@ -16,13 +16,20 @@ def _tickers(args) -> list[str]:
     return [l.strip().upper() for l in lines if l.strip() and not l.startswith("#")]
 
 
+def _facts(ticker) -> dict:
+    p = DATA_DIR / "sec" / ticker / "companyfacts.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
 def _histories(tickers):
     from .tasks import quarterly_eps
-    out = {}
-    for t in tickers:
-        p = DATA_DIR / "sec" / t / "companyfacts.json"
-        out[t] = quarterly_eps(json.loads(p.read_text()), t) if p.exists() else []
-    return out
+    return {t: quarterly_eps(_facts(t), t) for t in tickers}
+
+
+def _regression() -> dict[str, float] | None:
+    """The regression's saved forecasts, once `era model` has been run."""
+    p = DATA_DIR / "regression.json"
+    return json.loads(p.read_text()) if p.exists() else None
 
 
 def _models(names):
@@ -136,7 +143,7 @@ def cmd_score(args):
     run_dir = Path(args.run_dir)
     tasks = {t.task_id: t for p in (Path(args.tasks), run_dir / "tasks.jsonl") if p.exists()
              for t in load_tasks(p)}
-    report = score(_load_rows(run_dir), list(tasks.values()), load_models())
+    report = score(_load_rows(run_dir), list(tasks.values()), load_models(), _regression())
     print(json.dumps(report, indent=2))
     (run_dir / "score.json").write_text(json.dumps(report, indent=2))
 
@@ -151,6 +158,30 @@ def cmd_baselines(args):
     for name, ps in baselines(tasks).items():
         m = metrics([ps[t.task_id] for t in chosen], [t.label for t in chosen])
         print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
+
+
+def cmd_model(args):
+    from .regression import report
+    from .tasks import load_tasks, quarterly_eps
+    tasks = load_tasks(Path(args.tasks))
+    facts = {t: _facts(t) for t in sorted({t.ticker for t in tasks})}
+    result, forecasts = report(tasks, facts, {t: quarterly_eps(f, t) for t, f in facts.items()}, date.today())
+    (DATA_DIR / "regression.json").write_text(json.dumps(forecasts))
+    out = RESULTS_DIR / "regression.json"
+    out.write_text(json.dumps(result, indent=2) + "\n")
+
+    print(f"{result['tasks']} tasks over {result['quarters']} quarters it hadn't seen; "
+          f"EPS rose in {result['share_up']:.0%}\n")
+    for name, m in sorted(result["scores"].items(), key=lambda kv: kv[1]["brier"]):
+        print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
+    v = result["regression_versus"]["persistence"]
+    print(f"\nVersus persistence: skill {v['skill']:+.1%}, Brier difference "
+          f"{v['brier_difference']['mean']:+.4f} {v['brier_difference']['ci95']}")
+    print("\nEffect of a one-standard-deviation rise on the chance EPS is up (percentage points)")
+    for e in result["effects"]:
+        odd = "" if e["points"] * e["expected_sign"] > 0 else "   <- opposite of expected"
+        print(f"  {e['feature']:20} {e['points']:+5.1f}  {e['ci95']}{odd}")
+    print(f"\nFull results: {out.relative_to(ROOT)}")
 
 
 def cmd_compare(args):
@@ -276,7 +307,7 @@ def main(argv=None):
 
     t = sub.add_parser("tasks", help="build point-in-time prediction tasks")
     t.add_argument("--tickers", nargs="*")
-    t.add_argument("--start", default="2018-01-01")
+    t.add_argument("--start", default="2010-01-01")
     t.add_argument("--end", default=date.today().isoformat())
     t.add_argument("--upcoming", action="store_true", help="quarters that haven't been reported yet")
     t.add_argument("--out")
@@ -286,6 +317,10 @@ def main(argv=None):
     b.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
     b.add_argument("--since", help="only quarters ending after this date")
     b.set_defaults(fn=cmd_baselines)
+
+    m = sub.add_parser("model", help="fit and test the regression benchmark (no API calls)")
+    m.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
+    m.set_defaults(fn=cmd_model)
 
     r = sub.add_parser("run", help="run setup A, B or C")
     r.add_argument("--setup", choices=["A", "B", "C"], required=True)

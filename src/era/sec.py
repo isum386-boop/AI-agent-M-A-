@@ -175,10 +175,8 @@ def _exhibit(client: SecClient, cik: int, acc: str, prefix: str) -> str | None:
 
 
 def merge_facts(new: dict, old: dict) -> dict:
-    """Add a predecessor's EPS and share-count history to its successor's."""
+    """Add a predecessor's history to its successor's."""
     for concept, body in old["facts"].get("us-gaap", {}).items():
-        if "PerShare" not in concept and "NumberOfDiluted" not in concept:
-            continue
         units = new["facts"].setdefault("us-gaap", {}).setdefault(concept, {"units": {}})["units"]
         for unit, entries in body["units"].items():
             units[unit] = entries + units.get(unit, [])
