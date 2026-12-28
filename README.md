@@ -165,7 +165,7 @@ every quarter from 2018. Main question: does it beat each firm's own record of b
 Six predictors come from the estimates. The other two, sales growth and earnings momentum, are a
 test of the analysts: that information is public, so it shouldn't help.
 
-## Third result: the AI lost to the regression
+## Third result: the AI lost, mostly because it was too gloomy
 
 The regression sees a handful of numbers. An AI model can read the filing: the guidance, the tone,
 the one-off items. gpt-oss-120b read the public filings behind **415 quarterly results** from
@@ -193,14 +193,26 @@ after its training ended, and forecast whether each firm would beat analysts.
 
 ### Can the gloom be fixed?
 
-Two ways, both in the code:
+**Yes, but then little is left.** A small regression of what happened on what the AI said, fitted
+only on its earlier forecasts, was used to correct the later ones (318 quarters):
 
-- **Correct it afterwards.** `era link` fits a small regression of what happened on what the AI
-  said, using only its earlier forecasts, and applies it to the later ones. That fixes how high
-  the forecasts are, but not which firm is ranked above which.
-- **Tell it the base rate.** `--tell-base-rate` adds one sentence of background: roughly three
-  quarters of large US firms beat (a public FactSet average, not I/B/E/S data). This is a second
-  attempt on the same quarters, so report it next to the first, not instead of it.
+| | Brier score |
+|---|---|
+| Regression | 0.128 |
+| **AI, corrected** | **0.135** |
+| Always predict the past beat rate | 0.137 |
+| AI, as it came | 0.209 |
+
+- **The correction closed about nine tenths of the gap.** The corrected AI can't be told apart from
+  the regression on this sample (difference 0.007, 95% interval −0.017 to 0.032).
+- **It can't be told apart from ignoring the AI either.** Predicting the past beat rate for every
+  firm does as well (difference −0.002, −0.008 to 0.004). So there is no clear evidence that this
+  model's reading of the filings was worth anything.
+- **The sample is small.** 318 quarters can't settle differences this size in either direction.
+
+The other fix is to tell the AI the base rate. `--tell-base-rate` adds one sentence: roughly three
+quarters of large US firms beat (a public FactSet average, not I/B/E/S data). It hasn't been run
+yet, and it would be a second attempt on the same quarters, so report it next to the first.
 
 ### How the comparison works
 
