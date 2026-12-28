@@ -33,7 +33,9 @@ REQUIRED = ("oftic", "ticker", "statpers", "fpedats", "medest", "actual", "annda
 OPTIONAL = ("fiscalp", "numest", "numup", "numdown", "stdev", "curcode")
 MAX_AGE_DAYS = 45   # the summary is monthly, so an older one means a month is missing
 ROUNDING = 1.01e-4  # estimates and actuals are each rounded to four decimals
-DATE_FORMATS = ("%Y-%m-%d", "%Y%m%d", "%d%b%Y", "%m/%d/%Y", "%d-%b-%Y")
+# Day-first and month-first can't be confused: quarters end on the 28th to 31st, so only one
+# of the two can read every date in a file.
+DATE_FORMATS = ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d", "%d%b%Y", "%d-%b-%Y", "%d/%m/%Y", "%m/%d/%Y")
 
 
 @dataclass(frozen=True)
@@ -63,14 +65,14 @@ def codes(universe: list[str]) -> list[str]:
 
 def _open(path: Path) -> io.TextIOBase:
     if path.suffix == ".gz":
-        return gzip.open(path, "rt", encoding="utf-8", errors="replace", newline="")
+        return gzip.open(path, "rt", encoding="utf-8-sig", errors="replace", newline="")
     if path.suffix == ".zip":
         z = zipfile.ZipFile(path)
         inner = [n for n in z.namelist() if n.lower().endswith((".csv", ".txt"))]
         if len(inner) != 1:
             raise ValueError(f"{path.name} should contain exactly one CSV file.")
-        return io.TextIOWrapper(z.open(inner[0]), encoding="utf-8", errors="replace", newline="")
-    return path.open(encoding="utf-8", errors="replace", newline="")
+        return io.TextIOWrapper(z.open(inner[0]), encoding="utf-8-sig", errors="replace", newline="")
+    return path.open(encoding="utf-8-sig", errors="replace", newline="")
 
 
 def _number(s: str | None) -> float | None:

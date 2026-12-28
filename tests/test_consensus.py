@@ -62,7 +62,8 @@ def test_firm_keeps_its_history_through_a_ticker_change(loaded):
     assert info["firms_found"] == 25 and info["firms_missing"] == []
 
 
-@pytest.mark.parametrize("name, fmt", [("a.csv", "%Y%m%d"), ("b.csv.gz", "%d%b%Y"), ("c.csv", "%m/%d/%Y")])
+@pytest.mark.parametrize("name, fmt", [("a.csv", "%Y%m%d"), ("b.csv.gz", "%d%b%Y"), ("c.csv", "%m/%d/%Y"),
+                                       ("d.csv", "%d/%m/%Y")])
 def test_reads_every_wrds_date_format_and_gzip(tmp_path, loaded, name, fmt):
     assert load(_write(tmp_path / name, _rows(), fmt=fmt), UNIVERSE)[0] == loaded[0]
 
@@ -170,3 +171,9 @@ def test_reads_the_columns_the_wrds_form_really_offers(tmp_path, loaded):
     assert quarters == loaded[0] and info["columns_missing"] == []
     with pytest.raises(ValueError, match="No quarterly"):
         load(_write(tmp_path / "ann.csv", [[*r[:-1], "ANN"] for r in rows[:30]], cols), UNIVERSE)
+
+
+def test_reads_a_file_resaved_by_excel(tmp_path, loaded):
+    path = _write(tmp_path / "excel.csv", _rows(), fmt="%d/%m/%Y")
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())  # Excel's invisible UTF-8 marker
+    assert load(path, UNIVERSE)[0] == loaded[0]
