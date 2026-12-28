@@ -171,14 +171,19 @@ The regression sees a handful of numbers. An AI model can read the filing: the g
 the one-off items. gpt-oss-120b read the public filings behind **415 quarterly results** from
 after its training ended, and forecast whether each firm would beat analysts.
 
-| | Brier score (lower is better) | Accuracy |
-|---|---|---|
-| **Regression** | **0.127** | 82.9% |
-| Average of the two | 0.150 | 83.9% |
-| AI alone | 0.212 | 68.9% |
+| | Brier score (lower is better) | Average forecast | Ranking (0.5 = guessing) |
+|---|---|---|---|
+| **Regression** | **0.127** | 80% | **0.71** |
+| Always say 83% (known only in hindsight) | 0.138 | 83% | 0.50 |
+| Average of the two | 0.150 | 69% | 0.70 |
+| AI alone | 0.212 | 57% | 0.60 |
 
 - **The AI was clearly worse**, by 0.085 (95% interval 0.053 to 0.118). Averaging the two made the
   regression worse as well, by 0.024 (0.010 to 0.037).
+- **Mostly because it was too gloomy.** Firms beat 83% of the time; the AI said 57% on average. That
+  accounts for about four fifths of the gap. It could partly tell strong firms from weak ones, but
+  less well than the regression: given one firm that beat and one that missed, it rated the right
+  one higher 60% of the time, against 71%.
 - **Whether it adds anything is undecided.** With the regression's forecast held fixed, an AI
   forecast one standard deviation higher meant a 3.3-point higher chance of a beat, but the
   interval runs from −0.8 to 7.4.
