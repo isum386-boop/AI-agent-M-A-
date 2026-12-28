@@ -104,11 +104,12 @@ prompts go there; every input is a public filing.
 
    | Field | Choose |
    |---|---|
-   | Dates | January 2009 to today |
-   | Company codes | Official Ticker (OFTIC); upload [`wrds_codes.txt`](wrds_codes.txt) |
-   | Measure | EPS |
-   | Forecast period (FPI) | 6 and 7: the next two fiscal quarters |
-   | Variables | TICKER, OFTIC, STATPERS, FPI, MEASURE, CURCODE, NUMEST, NUMUP, NUMDOWN, MEDEST, STDEV, FPEDATS, ACTUAL, ANNDATS_ACT |
+   | Date variable | STATPERS, from January 2009 to the latest offered |
+   | Company codes | Official Ticker; upload [`wrds_codes.txt`](wrds_codes.txt) |
+   | I/B/E/S universe | US File |
+   | Measures | Earnings Per Share (EPS) only |
+   | Forecast period (FPI) | Quarter 1 (6) and Quarter 2 (7) |
+   | Variables | oftic, ticker, fpedats, statpers, fiscalp, numest, numup, numdown, medest, stdev, curcode, actual, anndats_act |
    | Output | CSV, dates as YYYY-MM-DD |
 
 3. Save it as `data/ibes.csv`, then:

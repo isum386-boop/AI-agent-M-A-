@@ -158,3 +158,15 @@ def test_late_results_are_not_used_before_they_come_out(tmp_path):
     tasks, _ = build_tasks(quarters, date(2010, 1, 1))
     f = ConsensusFeatures(quarters, tasks, FeatureBuilder({}, {})).build(tasks[1])
     assert f["beat_record"] is None and f["last_surprise"] is None
+
+
+def test_reads_the_columns_the_wrds_form_really_offers(tmp_path, loaded):
+    """The form can't output FPI or MEASURE; FISCALP says whether a row is quarterly."""
+    keep = [i for i, c in enumerate(COLUMNS) if c not in ("FPI", "MEASURE")]
+    cols = [COLUMNS[i] for i in keep] + ["FISCALP"]
+    rows = [[r[i] for i in keep] + ["QTR"] for r in _rows()]
+    path = _write(tmp_path / "form.csv", rows + [[*r[:-1], "ANN"] for r in rows[:30]], cols)
+    quarters, info = load(path, UNIVERSE)
+    assert quarters == loaded[0] and info["columns_missing"] == []
+    with pytest.raises(ValueError, match="No quarterly"):
+        load(_write(tmp_path / "ann.csv", [[*r[:-1], "ANN"] for r in rows[:30]], cols), UNIVERSE)

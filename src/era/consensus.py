@@ -30,7 +30,7 @@ from .tasks import Task
 # Earlier tickers of firms in universe.txt, so their full history is found.
 OLD_TICKERS = {"FB": "META", "GOOG": "GOOGL", "PX": "LIN"}
 REQUIRED = ("oftic", "ticker", "statpers", "fpedats", "medest", "actual", "anndats_act")
-OPTIONAL = ("fpi", "measure", "numest", "numup", "numdown", "stdev", "curcode")
+OPTIONAL = ("fiscalp", "numest", "numup", "numdown", "stdev", "curcode")
 MAX_AGE_DAYS = 45   # the summary is monthly, so an older one means a month is missing
 ROUNDING = 1.01e-4  # estimates and actuals are each rounded to four decimals
 DATE_FORMATS = ("%Y-%m-%d", "%Y%m%d", "%d%b%Y", "%m/%d/%Y", "%d-%b-%Y")
@@ -104,12 +104,14 @@ def load(path: Path, universe: list[str]) -> tuple[list[Quarter], dict]:
     n_rows = len(rows)
     rows = [r for r in rows if (r.get("measure") or "EPS").strip().upper() == "EPS"
             and (r.get("curcode") or "USD").strip().upper() in ("USD", "")]
-    if "fpi" in rows[0]:
-        quarterly = [r for r in rows if (r["fpi"] or "").strip().upper() in ("6", "7", "8", "9", "N", "O", "P", "Q", "R", "S")]
-        if not quarterly:
-            raise ValueError("No quarterly estimates found. In the WRDS form set the forecast period "
-                             "indicator (FPI) to 6 and 7, the next two fiscal quarters.")
-        rows = quarterly
+    # WRDS filters on the forecast period but doesn't always print it, so accept either column.
+    if rows and "fpi" in rows[0]:
+        rows = [r for r in rows if (r["fpi"] or "").strip() in ("6", "7", "8", "9")]
+    if rows and "fiscalp" in rows[0]:
+        rows = [r for r in rows if (r["fiscalp"] or "").strip().upper().startswith("Q")]
+    if not rows:
+        raise ValueError("No quarterly EPS estimates found. In the WRDS form tick Earnings Per Share (EPS), "
+                         "and Quarter 1 (6) and Quarter 2 (7) as the forecast periods (FPI).")
     read = _date_reader([r[c] for r in rows for c in ("statpers", "fpedats", "anndats_act")])
 
     # A stock ticker can change (FB to META) or be reused by another firm. The I/B/E/S ticker
