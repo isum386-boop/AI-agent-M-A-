@@ -5,6 +5,7 @@ description = "Cross-model multi-agent equity research: does model diversity imp
 requires-python = ">=3.11"
 dependencies = [
   "litellm>=1.50",
+  "tenacity>=8",
   "requests>=2.31",
   "beautifulsoup4>=4.12",
   "lxml>=5.0",

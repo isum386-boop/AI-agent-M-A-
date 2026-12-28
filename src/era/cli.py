@@ -43,6 +43,13 @@ def _models(names):
     return models
 
 
+def _need_keys(models, names) -> None:
+    from .llm import key_problem
+    problem = key_problem([models[m] for m in names], ROOT / ".env")
+    if problem:
+        raise SystemExit(problem)
+
+
 def _pick_tasks(args, models, names, store, recall=False):
     """The run's tasks: optionally only quarters no model could have trained on, then sampled."""
     from .tasks import load_tasks, quarter_of, spread_sample
@@ -130,6 +137,7 @@ def cmd_run(args):
           f"budget ${args.budget:.2f}")
     if args.dry_run:
         return
+    _need_keys(models, args.models)
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
     n = run(tasks, members, llm, store, histories, out_dir / "predictions.jsonl", args.setup,
@@ -348,6 +356,7 @@ def cmd_pairs(args):
               f"shared budget ${args.budget:.2f}")
         if args.dry_run:
             return
+        _need_keys(models, args.models)
         llm = LLMClient(models, args.budget, RESULTS_DIR / f"{args.prefix}-calls.jsonl")
         for (a, b), d in dirs.items():
             print(f"Pair {a} + {b}")

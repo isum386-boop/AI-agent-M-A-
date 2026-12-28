@@ -6,7 +6,7 @@ import pytest
 from era.agents import parse_answer, parse_probability
 from era.config import load_models
 from era.experiment import make_setup, run
-from era.llm import BudgetExceeded, LLMClient
+from era.llm import BudgetExceeded, LLMClient, key_problem
 from era.scoring import baselines, brier, exposure, score
 from era.sec import _exhibit, extract_mda, html_to_text
 from era.store import PointInTimeStore
@@ -100,6 +100,33 @@ def test_api_failures_are_skipped_then_stop_the_run(lab):
     with pytest.raises(FileNotFoundError):  # nothing was written
         lab("f", kind="A", log=log.append)
     assert sum("skipped" in l for l in log) == 3 and "Stopping" in log[-1] and (out / "run.json").exists()
+
+
+def test_a_refused_key_stops_the_run_at_once(lab):
+    class AuthenticationError(Exception):
+        pass
+
+    def refuse(*_):
+        raise AuthenticationError("bad key")
+    lab.llm.fake_responder, log = refuse, []
+    with pytest.raises(FileNotFoundError):
+        lab("k", kind="A", log=log.append)
+    assert len(log) == 1 and "key was refused" in log[0]
+
+
+def test_key_problems_are_explained_without_showing_the_key(tmp_path, monkeypatch):
+    spec, env = [load_models()["gpt_oss"]], tmp_path / ".env"
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert "no .env file" in key_problem(spec, env)
+    (tmp_path / ".env.txt").write_text("")
+    assert ".env.txt" in key_problem(spec, env)
+    env.write_text("OPENROUTER_API_KEY=\n")
+    assert "nothing after" in key_problem(spec, env)
+    monkeypatch.setenv("OPENROUTER_API_KEY", '"secret123"')
+    assert "doesn't look right" in key_problem(spec, env) and "secret123" not in key_problem(spec, env)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-x")
+    assert key_problem(spec, env) is None
+    assert key_problem([load_models()["fake"]], env) is None
 
 
 def test_cut_off_answers_are_not_cached(tmp_path):

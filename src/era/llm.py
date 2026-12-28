@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -23,6 +24,30 @@ from .config import CACHE_DIR, ModelSpec
 
 class BudgetExceeded(RuntimeError):
     pass
+
+
+KEY_FOR = {"openrouter": "OPENROUTER_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+
+
+def key_problem(specs: list[ModelSpec], env_file: Path) -> str | None:
+    """Why the API key won't work, in plain words and without ever showing it."""
+    for spec in specs:
+        name = KEY_FOR.get(spec.litellm_id.split("/")[0])
+        if spec.is_fake or name is None:
+            continue
+        key = os.environ.get(name, "")
+        if not key.strip():
+            if env_file.exists():
+                why = f"{env_file} has nothing after {name}=. Paste the key there and save the file."
+            elif env_file.with_name(".env.txt").exists():
+                why = f"The file is called .env.txt. Rename it to .env in {env_file.parent}."
+            else:
+                why = f"There is no .env file in {env_file.parent}. Copy .env.example to .env and add the key."
+            return f"No API key found. {why}"
+        if name == "OPENROUTER_API_KEY" and not key.startswith("sk-or-"):
+            return (f"The {name} in {env_file} doesn't look right: OpenRouter keys start with sk-or-. "
+                    "Check for quotation marks, missing characters or a different key.")
+    return None
 
 
 @dataclass
@@ -73,6 +98,7 @@ class LLMClient:
             text, tin, tout, finish = self.fake_responder(messages, sample_idx, spec.litellm_id), 0, 0, "stop"
         else:
             import litellm  # imported lazily so tests run without network
+            litellm.suppress_debug_info = True  # its help text buries our own messages
             r = litellm.completion(model=spec.litellm_id, messages=messages, num_retries=4,
                                    timeout=600, max_tokens=spec.max_tokens, **spec.params)
             text = r.choices[0].message.content or ""

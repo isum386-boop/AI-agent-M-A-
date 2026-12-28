@@ -116,6 +116,10 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
             except ValueError:
                 raise
             except Exception as e:  # the API failed even after retries: skip, but don't grind on
+                if type(e).__name__ == "AuthenticationError":
+                    log("Stopping: the API key was refused. Check it is complete, still active and has "
+                        f"credit. ({str(e)[:200]})")
+                    break
                 failures += 1
                 log(f"  {t.task_id}: skipped ({type(e).__name__}: {str(e)[:200]})")
                 if failures == 3:
