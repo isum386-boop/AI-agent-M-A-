@@ -6,7 +6,7 @@ import pytest
 from era.agents import parse_answer, parse_probability
 from era.config import load_models
 from era.experiment import make_setup, run
-from era.llm import BudgetExceeded, LLMClient, key_problem
+from era.llm import BudgetExceeded, LLMClient, key_problem, patiently
 from era.scoring import baselines, brier, exposure, score
 from era.sec import _exhibit, extract_mda, html_to_text
 from era.store import PointInTimeStore
@@ -114,6 +114,22 @@ def test_a_refused_key_stops_the_run_at_once(lab):
     assert len(log) == 1 and "key was refused" in log[0]
 
 
+def test_waits_when_hosts_are_busy_but_not_for_other_errors():
+    class RateLimitError(Exception):
+        pass
+    waited, answers = [], iter([RateLimitError(), RateLimitError(), "ok"])
+
+    def call():
+        a = next(answers)
+        if isinstance(a, Exception):
+            raise a
+        return a
+    assert patiently(call, sleep=waited.append) == "ok" and waited == [15, 30]
+    with pytest.raises(KeyError):
+        patiently(lambda: {}["x"], sleep=waited.append)
+    assert len(waited) == 2
+
+
 def test_key_problems_are_explained_without_showing_the_key(tmp_path, monkeypatch):
     spec, env = [load_models()["gpt_oss"]], tmp_path / ".env"
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
@@ -153,8 +169,9 @@ def test_main_lineup_settings():
     assert "temperature" not in m["claude"].params  # Claude rejects it with an error
     for k in ("claude", "gpt_oss", "qwen_max", "deepseek"):
         assert m[k].priced and m[k].clean_after and "FILL-ME" not in m[k].litellm_id
-    for k in ("gpt_oss", "deepseek"):  # open weights: pinned to one host
-        assert m[k].params["extra_body"]["provider"]["allow_fallbacks"] is False
+    for k in ("gpt_oss", "deepseek"):  # open weights: named US hosts only
+        hosts = {h.split("/")[0] for h in m[k].params["extra_body"]["provider"]["only"]}
+        assert hosts and hosts <= {"deepinfra", "crusoe", "coreweave"}
 
 
 def test_exposure():

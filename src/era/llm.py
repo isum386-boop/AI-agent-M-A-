@@ -61,6 +61,24 @@ class LLMResponse:
     latency_s: float
     cached: bool
     finish_reason: str = ""
+    host: str = ""  # which company's servers answered (OpenRouter only)
+
+
+BUSY_WAITS = (15, 30, 60, 120)  # seconds
+
+
+def patiently(call, waits=BUSY_WAITS, sleep=time.sleep):
+    """Popular open models are often briefly 'rate-limited'. Waiting a minute or two usually
+    fixes it, so do that instead of giving up on the task."""
+    for wait in waits:
+        try:
+            return call()
+        except Exception as e:
+            if type(e).__name__ != "RateLimitError":
+                raise
+            print(f"  hosts are busy, trying again in {wait} seconds", flush=True)
+            sleep(wait)
+    return call()
 
 
 class LLMClient:
@@ -93,23 +111,25 @@ class LLMClient:
         with self._lock:
             if self.spent_usd >= self.budget_usd:
                 raise BudgetExceeded(f"Spent ${self.spent_usd:.2f} of ${self.budget_usd:.2f}")
-        t0 = time.monotonic()
+        t0, host = time.monotonic(), ""
         if spec.is_fake:
             text, tin, tout, finish = self.fake_responder(messages, sample_idx, spec.litellm_id), 0, 0, "stop"
         else:
             import litellm  # imported lazily so tests run without network
             litellm.suppress_debug_info = True  # its help text buries our own messages
-            r = litellm.completion(model=spec.litellm_id, messages=messages, num_retries=4,
-                                   timeout=600, max_tokens=spec.max_tokens, **spec.params)
+            r = patiently(lambda: litellm.completion(
+                model=spec.litellm_id, messages=messages, num_retries=2, timeout=600,
+                max_tokens=spec.max_tokens, **spec.params))
             text = r.choices[0].message.content or ""
             finish = r.choices[0].finish_reason or ""
             tin, tout = r.usage.prompt_tokens, r.usage.completion_tokens
+            host = str(getattr(r, "provider", "") or "")
         cost = (tin * spec.input_per_mtok + tout * spec.output_per_mtok) / 1e6
         with self._lock:
             self.spent_usd += cost
 
         resp = LLMResponse(text, model_key, spec.litellm_id, tin, tout, cost,
-                           time.monotonic() - t0, cached=False, finish_reason=finish)
+                           time.monotonic() - t0, cached=False, finish_reason=finish, host=host)
         if text and finish != "length":  # a cut-off answer must not be replayed from cache
             cache_file.write_text(json.dumps(asdict(resp)))
         self._log(resp, spec, messages, sample_idx)

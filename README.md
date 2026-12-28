@@ -85,7 +85,7 @@ flowchart LR
 Each cell is a different lab, so a country effect and an open-vs-closed effect can be told
 apart. Check any other line-up first: `era design --models ...` (no API calls).
 
-Open-weight models are pinned to one US host. Qwen-Max can only be run by Alibaba, so its
+Open-weight models only run on named US hosts. Qwen-Max can only be run by Alibaba, so its
 prompts go there; every input is a public filing.
 
 ## Second result: who beats analysts?
