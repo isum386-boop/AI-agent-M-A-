@@ -10,7 +10,42 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 3. **Do models from different labs share blind spots** (US vs Chinese, open vs closed weights)?
 4. **Is any skill real**, or is the model remembering results it saw in training?
 
-**Status:** data, experiment and scoring are built and tested. No real model results yet.
+**Status:** the no-AI benchmark is finished, with results below. The AI experiment is built and
+tested but hasn't been run with real models yet.
+
+## First result: a simple regression is hard to beat
+
+Before asking whether AI can forecast earnings, it's worth knowing how far ordinary statistics
+gets. A logistic regression on seven numbers from past filings forecast **1,716 quarterly
+results from 2018 to 2026**, each time using only what had been published beforehand.
+
+| | Brier score (lower is better) | Accuracy |
+|---|---|---|
+| **Regression** | **0.203** | **67.9%** |
+| Persistence: a rise tends to follow a rise | 0.216 | 66.2% |
+| How often this firm's EPS has risen | 0.238 | 60.8% |
+| Always say "up" | – | 62.8% |
+| Coin flip | 0.250 | 50% |
+
+It beats persistence by 0.013 (95% interval 0.005 to 0.020, clustered by firm and quarter), and
+its probabilities can be taken at face value: in the fifth of cases where it was most confident
+it said 85% on average, and EPS rose 85% of the time.
+
+![Effect of each predictor on the chance that EPS rises](docs/effects.svg)
+
+![Brier score by year, regression against the simple rule](docs/by_year.svg)
+
+- **What matters:** sales growth, recent earnings momentum, and how tough last year's quarter is
+  to beat.
+- **What didn't, against my expectations:** wider profit margins and how other firms are doing.
+  Neither can be told apart from zero.
+- **The design was fixed first.** Predictors and settings were chosen on data up to 2017 and
+  [committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/0245dea) before the 2018–2026
+  test was run, once.
+- **What it doesn't show:** that you could make money. Investors know these numbers too, so
+  share prices should already reflect them.
+
+Reproduce it for free: `era download --facts-only && era tasks && era model`.
 
 ## The experiment
 
@@ -55,18 +90,18 @@ prompts go there; every input is a public filing.
 
 ## The scores to beat
 
-Brier score, lower is better. No AI, only outcomes already reported at the time.
+Brier score, lower is better. The right-hand column is the fair fight: quarters that ended after
+every model's training data did.
 
-| Baseline | All 1,716 tasks (2018–2026) | 57 tasks no model can have seen |
+| Benchmark | 1,716 tasks (2018–2026) | 57 tasks no model can have seen |
 |---|---|---|
 | Coin flip | 0.250 | 0.250 |
 | How often any firm's EPS rose, past year | 0.238 | 0.210 |
-| How often this firm's EPS has risen | 0.239 | 0.202 |
-| Persistence: a rise tends to follow a rise | **0.219** | 0.204 |
+| How often this firm's EPS has risen | 0.238 | 0.203 |
+| Persistence | 0.216 | 0.204 |
+| **Regression** | **0.203** | **0.169** |
 
-EPS rose 63% of the time, so always saying "up" is right 63% of the time. Accuracy flatters;
-report skill against persistence. Reproduce with `era baselines` and
-`era baselines --since 2026-06-30`.
+`era score` compares every AI run with all of these.
 
 ## Keeping it honest
 
@@ -95,7 +130,7 @@ source .venv/bin/activate
 era download --since 2025-06-01
 ```
 ```bash
-era tasks && era baselines
+era tasks && era model && era baselines
 ```
 
 **Try it free** with the offline stand-in model, or see the plan and cost of a real run:
@@ -160,7 +195,8 @@ era resolve 2026q4 && era score results/2026q4-resolved
 - **gpt-oss is a year older** than the other models, so a gap could be age rather than country
   or openness. Each cell is one model: describe differences, don't claim what causes them.
 - **Undocumented cutoffs.** Alibaba and DeepSeek don't publish them, so release dates stand in.
-- **Survivorship.** `universe.txt` lists today's large companies.
+- **Survivorship.** `universe.txt` lists today's large companies, so EPS rises more often than it
+  would for a typical firm.
 - **Q4 is derived** (full year minus nine months). Where companies also printed Q4, the
   up/down label matched in 299 of 301 cases.
 - **One prompt.** Different debate wording could make models more or less willing to agree.
@@ -174,6 +210,9 @@ src/era/tasks.py       EPS history, stock splits, Q4, labels, sampling
 src/era/llm.py         one interface to every model: cache, retries, log, budget
 src/era/agents.py      prompts and reading the answers
 src/era/experiment.py  who answers x how they work together
+src/era/features.py    the seven predictors, from filings made before the forecast date
+src/era/regression.py  the no-AI benchmark: walk-forward logistic regression
+src/era/charts.py      the two charts above
 src/era/stats.py       clustered standard errors
 src/era/scoring.py     baselines, skill, memorisation, debate analysis, the 2x2
 src/era/diversity.py   shared blind spots; pairwise debates; line-up check

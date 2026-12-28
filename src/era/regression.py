@@ -44,9 +44,9 @@ class Logit:
         return np.column_stack([np.ones(len(x)), np.where(np.isnan(z), 0.0, z)])  # missing = average
 
     def fit(self, x: np.ndarray, y: np.ndarray) -> "Logit":
-        self.mean = np.nan_to_num(np.nanmean(x, axis=0))
-        sd = np.nanstd(x, axis=0)
-        self.sd = np.where(np.isfinite(sd) & (sd > 0), sd, 1.0)
+        known = [col[~np.isnan(col)] for col in x.T]  # a feature can be missing for every task
+        self.mean = np.array([c.mean() if len(c) else 0.0 for c in known])
+        self.sd = np.array([c.std() if len(c) and c.std() > 0 else 1.0 for c in known])
         d = self._design(x)
         ridge = self.penalty * np.eye(d.shape[1])
         ridge[0, 0] = 0.0  # never shrink the intercept

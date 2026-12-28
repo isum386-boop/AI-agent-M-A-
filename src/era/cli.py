@@ -155,20 +155,27 @@ def cmd_baselines(args):
     since = date.fromisoformat(args.since) if args.since else None
     chosen = [t for t in tasks if since is None or t.period_end > since]
     print(f"{len(chosen)} tasks" + (f" for quarters ending after {since}" if since else ""))
-    for name, ps in baselines(tasks).items():
+    rules, regression = baselines(tasks), _regression()
+    if regression and all(t.task_id in regression for t in chosen):
+        rules["regression"] = regression
+    for name, ps in rules.items():
         m = metrics([ps[t.task_id] for t in chosen], [t.label for t in chosen])
         print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
 
 
 def cmd_model(args):
+    from .charts import by_year_chart, effects_chart
     from .regression import report
     from .tasks import load_tasks, quarterly_eps
     tasks = load_tasks(Path(args.tasks))
     facts = {t: _facts(t) for t in sorted({t.ticker for t in tasks})}
     result, forecasts = report(tasks, facts, {t: quarterly_eps(f, t) for t, f in facts.items()}, date.today())
     (DATA_DIR / "regression.json").write_text(json.dumps(forecasts))
-    out = RESULTS_DIR / "regression.json"
-    out.write_text(json.dumps(result, indent=2) + "\n")
+    out = ROOT / "docs"
+    out.mkdir(exist_ok=True)
+    (out / "regression.json").write_text(json.dumps(result, indent=2) + "\n")
+    (out / "effects.svg").write_text(effects_chart(result["effects"]))
+    (out / "by_year.svg").write_text(by_year_chart(result["by_year"]))
 
     print(f"{result['tasks']} tasks over {result['quarters']} quarters it hadn't seen; "
           f"EPS rose in {result['share_up']:.0%}\n")
@@ -181,7 +188,7 @@ def cmd_model(args):
     for e in result["effects"]:
         odd = "" if e["points"] * e["expected_sign"] > 0 else "   <- opposite of expected"
         print(f"  {e['feature']:20} {e['points']:+5.1f}  {e['ci95']}{odd}")
-    print(f"\nFull results: {out.relative_to(ROOT)}")
+    print(f"\nFull results and charts: {out.relative_to(ROOT)}/")
 
 
 def cmd_compare(args):

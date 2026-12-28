@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from conftest import entry, facts_from
 
+from era.charts import by_year_chart, effects_chart
 from era.features import FeatureBuilder, scaled_change, yoy_series
 from era.regression import NAMES, Logit, calibration, effects, walk_forward
 from era.tasks import Task, quarterly_eps
@@ -112,3 +113,14 @@ def test_effects_find_the_feature_that_matters():
 def test_calibration_groups():
     c = calibration([0.1] * 5 + [0.9] * 5, [0, 0, 0, 0, 1, 1, 1, 1, 1, 0], bins=2)
     assert [(g["n"], g["happened"]) for g in c] == [(5, 0.2), (5, 0.8)]
+
+
+def test_charts_are_valid_and_do_not_overclaim():
+    import xml.dom.minidom
+    years = [{"year": 2020 + i, "regression": r, "persistence": p}
+             for i, (r, p) in enumerate([(0.20, 0.22), (0.21, 0.2101), (0.24, 0.23)])]
+    svg = by_year_chart(years)
+    xml.dom.minidom.parseString(svg)
+    assert "beat the simple rule in 1 of 3 years and tied in 1" in svg
+    tasks, feats = _panel()
+    xml.dom.minidom.parseString(effects_chart(effects(tasks, feats, 3.0)))
