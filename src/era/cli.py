@@ -133,7 +133,7 @@ def cmd_run(args):
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
     n = run(tasks, members, llm, store, histories, out_dir / "predictions.jsonl", args.setup,
-            args.protocol, args.rounds, args.recall)
+            args.protocol, args.rounds, args.recall, args.question)
     print(f"{n} tasks done, spent ${llm.spent_usd:.3f}")
 
 
@@ -226,9 +226,39 @@ def cmd_consensus(args):
     builder = ConsensusFeatures(quarters, tasks, FeatureBuilder(
         facts, {t: quarterly_eps(f, t) for t, f in facts.items()}))
     save_tasks(tasks, DATA_DIR / "consensus_tasks.jsonl")
-    result, _ = report(tasks, {t.task_id: builder.build(t) for t in tasks}, BEAT_ANALYSTS, date.today())
+    result, forecasts = report(tasks, {t.task_id: builder.build(t) for t in tasks}, BEAT_ANALYSTS, date.today())
+    (DATA_DIR / "consensus_regression.json").write_text(json.dumps(forecasts))
     print()
     _publish(result, "consensus", "beating analysts", "consensus_")
+
+
+def cmd_link(args):
+    from .link import link, load_rows
+    from .tasks import load_tasks
+    rows, question = load_rows(RESULTS_DIR / args.name)
+    if question == "analysts":
+        tasks_file, forecasts_file, needs = "consensus_tasks.jsonl", "consensus_regression.json", "era consensus"
+    else:
+        tasks_file, forecasts_file, needs = "tasks.jsonl", "regression.json", "era model"
+    if not (DATA_DIR / tasks_file).exists() or not (DATA_DIR / forecasts_file).exists():
+        raise SystemExit(f"Run `uv run {needs}` first, so there is a regression to compare with.")
+    result = link(rows, load_tasks(DATA_DIR / tasks_file),
+                  json.loads((DATA_DIR / forecasts_file).read_text()), load_models())
+    out = RESULTS_DIR / args.name / "link.json"
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    outcome = "beating analysts" if question == "analysts" else "a rise in earnings per share"
+    print(f"Forecasting {outcome}: {result['tasks']} tasks over {result['quarters']} quarters the AI can't "
+          f"have seen\n  ({result['left_out_may_have_seen']} left out because it might have, "
+          f"{result['left_out_no_match']} without a matching result)\n")
+    for name, m in result["scores"].items():
+        print(f"  {name:22} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
+    for key, text in (("ai_minus_regression", "AI minus regression"),
+                      ("average_minus_regression", "Average minus regression")):
+        d = result[key]
+        print(f"\n{text}: {d['mean']:+.4f} {d['ci95']}" + (f"  ({d['warning']})" if "warning" in d else ""), end="")
+    a = result["does_ai_add_anything"]
+    print(f"\n\nTwo forecasts with the same regression score, but the AI's one standard deviation higher:\n"
+          f"  {a['points']:+.1f} percentage points {a['ci95']}  ->  {result['verdict']}")
 
 
 def cmd_compare(args):
@@ -382,11 +412,17 @@ def main(argv=None):
     r.add_argument("--samples", type=int, default=3)
     r.add_argument("--protocol", choices=["independent", "reflect", "debate"], default="independent")
     r.add_argument("--rounds", type=int, default=2, help="revision rounds (reflect and debate)")
+    r.add_argument("--question", choices=["last_year", "analysts"], default="last_year",
+                   help="what to forecast: EPS above last year's, or above analysts' estimates")
     r.add_argument("--recall", action="store_true",
                    help="closed book: no documents, ask what the model remembers")
     r.add_argument("--name", required=True)
     _add_task_options(r, 2.0)
     r.set_defaults(fn=cmd_run)
+
+    ln = sub.add_parser("link", help="does the AI know anything the regression doesn't? (no API calls)")
+    ln.add_argument("name", help="the run's --name")
+    ln.set_defaults(fn=cmd_link)
 
     s = sub.add_parser("score", help="score a run against baselines")
     s.add_argument("run_dir")

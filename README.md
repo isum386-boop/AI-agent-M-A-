@@ -165,6 +165,41 @@ every quarter from 2018. Main question: does it beat each firm's own record of b
 Six predictors come from the estimates. The other two, sales growth and earnings momentum, are a
 test of the analysts: that information is public, so it shouldn't help.
 
+## Next: does AI add anything to the regression?
+
+The regression sees a handful of numbers. An AI model can read the filing: the guidance, the tone,
+the one-off items. `era link` asks whether that reading is worth anything:
+
+1. Is the AI a better forecaster than the regression?
+2. Is the average of the two better than the regression alone?
+3. **When the regression gives two firms the same chance, is the one the AI prefers more likely to
+   succeed?** If so, the AI knows something the numbers miss, even if it is worse overall.
+
+```mermaid
+flowchart LR
+    SEC["SEC filings<br/>(public)"] --> AI["AI model reads<br/>the text"] --> L["era link<br/>on your computer"]
+    SEC --> R["Regression uses<br/>the numbers"] --> L
+    W["I/B/E/S estimates<br/>(licensed)"] --> R
+    W --> L
+```
+
+The AI never sees I/B/E/S data. It is asked whether a firm will beat analysts, but not what their
+estimate is, and its answers are checked against the outcomes on your own computer. Only quarters
+after its training data ends are counted. gpt-oss works best here: its training stopped in June
+2024, which leaves about 450 quarters, for roughly $0.40.
+
+```bash
+uv run era download --since 2024-01-01 --contact your@email
+```
+```bash
+uv run era run --setup A --models gpt_oss --question analysts --window unseen --name ai-analysts --budget 2
+```
+```bash
+uv run era link ai-analysts
+```
+
+Use `--question last_year` for the other target. Several models can answer together with `--setup C`.
+
 ## The scores to beat
 
 Brier score, lower is better. The right-hand column is the fair fight: quarters that ended after
@@ -291,6 +326,7 @@ src/era/experiment.py  who answers x how they work together
 src/era/features.py    the seven predictors, from filings made before the forecast date
 src/era/regression.py  the no-AI benchmark: walk-forward logistic regression
 src/era/consensus.py   the beat-the-analysts target, run on your own computer
+src/era/link.py        does the AI add anything to the regression?
 src/era/charts.py      the charts
 src/era/stats.py       clustered standard errors
 src/era/scoring.py     baselines, skill, memorisation, debate analysis, the 2x2

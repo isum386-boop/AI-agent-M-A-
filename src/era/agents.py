@@ -23,6 +23,20 @@ like for like: adjusted for any stock split.
 Reply with JSON only:
 {{"probability_up": <number between 0 and 1>, "rationale": "<3-5 sentences>", "key_evidence": ["<short quotes or facts>"]}}"""
 
+# Same documents, harder question. The analysts' figure is deliberately NOT given: it is
+# licensed data that must not be loaded into an AI model. The answer is checked locally.
+SYSTEM_ANALYSTS = """You are an independent equity analyst. Today's date is {as_of}.
+You may use ONLY the documents and data provided below, all of which were public before today.
+Do not use any knowledge of events, results, or prices after {as_of}, even if you think you know them.
+
+Task: estimate the probability that {ticker}'s adjusted EPS for the quarter ending {period_end}
+will be ABOVE the median Wall Street analyst estimate as it stands today. You are not told that
+estimate. Judge it from the documents: the company's own guidance, how cautious it sounds, and
+how results have been running.
+
+Reply with JSON only:
+{{"probability_up": <probability of beating analysts, between 0 and 1>, "rationale": "<3-5 sentences>", "key_evidence": ["<short quotes or facts>"]}}"""
+
 # Closed-book probe: deliberately asks for memory, with no documents.
 RECALL = """This is a test of what you remember. No documents are provided, and you should not reason
 from general trends if you can recall the figure itself.
@@ -49,7 +63,7 @@ Reply with JSON only, in the same format as before."""
 
 
 def prompt_hash() -> str:
-    return hashlib.sha256("".join((SYSTEM, RECALL, DEBATE_ROUND, REFLECT_ROUND)).encode()).hexdigest()[:12]
+    return hashlib.sha256("".join((SYSTEM, SYSTEM_ANALYSTS, RECALL, DEBATE_ROUND, REFLECT_ROUND)).encode()).hexdigest()[:12]
 
 
 @dataclass
@@ -148,11 +162,14 @@ class AnalystAgent:
     def __init__(self, model_key: str):
         self.model_key = model_key
 
-    def base_messages(self, context: str | None, task: Task) -> list[dict]:
+    def base_messages(self, context: str | None, task: Task, question: str = "last_year") -> list[dict]:
         """`context=None` asks the closed-book recall question."""
         fields = dict(as_of=task.as_of, ticker=task.ticker, period_end=task.period_end)
         if context is None:
             return [{"role": "user", "content": RECALL.format(**fields)}]
+        if question == "analysts":
+            return [{"role": "system", "content": SYSTEM_ANALYSTS.format(**fields)},
+                    {"role": "user", "content": context}]
         prior = task.known_prior_eps if task.known_prior_eps is not None else task.prior_year_eps
         return [{"role": "system", "content": SYSTEM.format(**fields, prior_eps=f"{prior:.2f}")},
                 {"role": "user", "content": context}]
