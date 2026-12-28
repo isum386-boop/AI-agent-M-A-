@@ -10,8 +10,8 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 3. **Do models from different labs share blind spots** (US vs Chinese, open vs closed weights)?
 4. **Is any skill real**, or is the model remembering results it saw in training?
 
-**Status:** the no-AI benchmark is finished, with results below. The AI experiment is built and
-tested but hasn't been run with real models yet.
+**Status:** two no-AI benchmarks are finished, with results below: beating last year, and beating
+analysts. The AI experiment is built and tested but hasn't been run with real models yet.
 
 ## First result: a simple regression is hard to beat
 
@@ -88,10 +88,44 @@ apart. Check any other line-up first: `era design --models ...` (no API calls).
 Open-weight models are pinned to one US host. Qwen-Max can only be run by Alibaba, so its
 prompts go there; every input is a public filing.
 
-## Beating analysts (needs WRDS)
+## Second result: who beats analysts?
 
 "Beat last year" is a soft target. The one markets react to is **beating analysts' forecasts**.
-`era consensus` tests the same kind of regression on it, using I/B/E/S estimates.
+The same kind of regression, on I/B/E/S estimates for the same 50 firms, forecast **1,745
+quarterly results from 2018 to 2026**. Firms beat the median estimate **80%** of the time.
+
+| | Brier score (lower is better) | Accuracy |
+|---|---|---|
+| **Regression** | **0.142** | **80.2%** |
+| Persistence: a beat tends to follow a beat | 0.156 | 79.8% |
+| Each firm's own record of beating analysts | 0.160 | 78.3% |
+| Always say "beat" | – | 79.8% |
+| Coin flip | 0.250 | 50% |
+
+It beats each firm's own record by 0.018 (95% interval 0.008 to 0.027, clustered by firm and
+quarter), which was the comparison fixed in advance. Its value is in its probabilities: because
+beats are so common, it is hardly more *accurate* than always saying "beat".
+
+| One standard deviation higher | Change in the chance of a beat | 95% interval |
+|---|---|---|
+| Beat analysts in recent quarters | **+8.2 points** | 6.0 to 10.4 |
+| More analysts raising than lowering estimates | **+4.8** | 2.5 to 7.1 |
+| Analysts disagree | **−2.1** | −3.7 to −0.4 |
+| More firms beating analysts | +2.1 | −0.2 to 4.4 |
+| Size of the last surprise | +1.5 | −0.4 to 3.4 |
+| Sales growing | +0.4 | −1.5 to 2.2 |
+| Estimates raised over three months | −0.2 | −2.0 to 1.5 |
+| Earnings rose last quarter | −0.9 | −2.5 to 0.8 |
+
+- **Sales growth predicts beating last year but not beating analysts.** It was the strongest
+  positive signal in the first result and is indistinguishable from zero here.
+- **The design was fixed first**, and
+  [committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/99b7b63) before any I/B/E/S
+  data had been seen.
+- **What it doesn't show:** that you could trade on it. Share prices react to surprises relative
+  to what investors expect, and investors know that most firms beat.
+
+### Reproducing it (needs WRDS)
 
 > **Keep the data on your own computer.** WRDS bans sharing it and
 > [loading it into generative AI tools](https://wrds-www.wharton.upenn.edu/pages/about/ai-policy-on-chatgpt-and-other-generative-ai-tools/).
