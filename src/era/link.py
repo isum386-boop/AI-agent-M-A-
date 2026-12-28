@@ -41,6 +41,16 @@ def _log_odds(p: float) -> float:
     return math.log(p / (1 - p))
 
 
+def ranking(ps: list[float], ys: list[int]) -> float | None:
+    """Pick one success and one failure at random: how often did the success get the higher
+    forecast? 0.5 is guessing, 1 is perfect. Unlike Brier, it ignores being too optimistic or
+    pessimistic across the board. (Also known as AUC.)"""
+    wins, losses = [p for p, y in zip(ps, ys) if y], [p for p, y in zip(ps, ys) if not y]
+    if not wins or not losses:
+        return None
+    return sum((w > l) + 0.5 * (w == l) for w in wins for l in losses) / (len(wins) * len(losses))
+
+
 def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
          models: dict[str, ModelSpec]) -> dict:
     by_firm: dict[str, list[Task]] = defaultdict(list)
@@ -82,6 +92,8 @@ def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
     return {"tasks": len(chosen), "quarters": len(set(clusters["quarters"])),
             "left_out_may_have_seen": seen, "left_out_no_match": no_match,
             "share_yes": round(sum(ys) / len(ys), 3),
+            "average_forecast": {k: round(sum(v) / len(v), 3) for k, v in ps.items()},
+            "ranking": {k: round(r, 3) if (r := ranking(v, ys)) is not None else None for k, v in ps.items()},
             "scores": {k: metrics(v, ys) for k, v in ps.items()},
             "ai_minus_regression": versus("AI"), "average_minus_regression": versus("average of the two"),
             "does_ai_add_anything": adds, "verdict": verdict}

@@ -7,7 +7,7 @@ import pytest
 
 from era.config import load_models
 from era.experiment import run
-from era.link import link
+from era.link import link, ranking
 from era.llm import LLMClient
 from era.store import PointInTimeStore
 from era.tasks import Task, build_tasks, quarterly_eps
@@ -69,3 +69,9 @@ def test_the_analyst_question_sends_no_licensed_figures(tmp_path, facts, docs_di
     first = json.loads((tmp_path / "calls.jsonl").read_text().splitlines()[0])["messages"]
     assert "median Wall Street analyst estimate" in first[0]["content"]
     assert "You are not told that" in first[0]["content"] and "text of a2" in first[1]["content"]
+
+
+def test_ranking_ignores_overall_pessimism():
+    ys = [1, 1, 0, 1, 0]
+    assert ranking([0.9, 0.8, 0.3, 0.7, 0.2], ys) == ranking([0.45, 0.4, 0.15, 0.35, 0.1], ys) == 1
+    assert ranking([0.5] * 5, ys) == 0.5 and ranking([0.5], [1]) is None

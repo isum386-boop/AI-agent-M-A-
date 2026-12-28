@@ -258,8 +258,12 @@ def cmd_link(args):
     print(f"Forecasting {outcome}: {result['tasks']} tasks over {result['quarters']} quarters the AI can't "
           f"have seen\n  ({result['left_out_may_have_seen']} left out because it might have, "
           f"{result['left_out_no_match']} without a matching result)\n")
+    print(f"  It happened {result['share_yes']:.1%} of the time\n")
     for name, m in result["scores"].items():
-        print(f"  {name:22} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
+        r = result["ranking"][name]
+        print(f"  {name:20} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}   average forecast "
+              f"{result['average_forecast'][name]:.1%}   ranking {'-' if r is None else f'{r:.3f}'}")
+    print("  (ranking: 0.5 is guessing, 1 is perfect; it ignores being too gloomy or cheerful overall)")
     for key, text in (("ai_minus_regression", "AI minus regression"),
                       ("average_minus_regression", "Average minus regression")):
         d = result[key]

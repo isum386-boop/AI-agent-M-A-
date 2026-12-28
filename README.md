@@ -10,8 +10,8 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 3. **Do models from different labs share blind spots** (US vs Chinese, open vs closed weights)?
 4. **Is any skill real**, or is the model remembering results it saw in training?
 
-**Status:** two no-AI benchmarks are finished, with results below: beating last year, and beating
-analysts. The AI experiment is built and tested but hasn't been run with real models yet.
+**Status:** three results below: two regressions, and a first AI model compared with them. The
+multi-model debate is built and tested but hasn't been run with real models yet.
 
 ## First result: a simple regression is hard to beat
 
@@ -165,10 +165,30 @@ every quarter from 2018. Main question: does it beat each firm's own record of b
 Six predictors come from the estimates. The other two, sales growth and earnings momentum, are a
 test of the analysts: that information is public, so it shouldn't help.
 
-## Next: does AI add anything to the regression?
+## Third result: the AI lost to the regression
 
 The regression sees a handful of numbers. An AI model can read the filing: the guidance, the tone,
-the one-off items. `era link` asks whether that reading is worth anything:
+the one-off items. gpt-oss-120b read the public filings behind **415 quarterly results** from
+after its training ended, and forecast whether each firm would beat analysts.
+
+| | Brier score (lower is better) | Accuracy |
+|---|---|---|
+| **Regression** | **0.127** | 82.9% |
+| Average of the two | 0.150 | 83.9% |
+| AI alone | 0.212 | 68.9% |
+
+- **The AI was clearly worse**, by 0.085 (95% interval 0.053 to 0.118). Averaging the two made the
+  regression worse as well, by 0.024 (0.010 to 0.037).
+- **Whether it adds anything is undecided.** With the regression's forecast held fixed, an AI
+  forecast one standard deviation higher meant a 3.3-point higher chance of a beat, but the
+  interval runs from −0.8 to 7.4.
+- **It's one model, asked once with one prompt.** gpt-oss was chosen because its training stopped
+  in June 2024, which leaves enough unseen results to test on. A newer model might do better. The
+  AI also wasn't told that firms usually beat, which the regression learns from past results.
+
+### How the comparison works
+
+`era link` asks three questions:
 
 1. Is the AI a better forecaster than the regression?
 2. Is the average of the two better than the regression alone?
