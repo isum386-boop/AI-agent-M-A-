@@ -72,7 +72,7 @@ def _pick_tasks(args, models, names, store, recall=False):
 
 def cmd_download(args):
     from .sec import SecClient, download_facts, download_ticker
-    client = SecClient()
+    client = SecClient(f"cross-model-equity-research {args.contact}" if args.contact else None)
     for t in _tickers(args):
         try:
             if args.facts_only:
@@ -163,32 +163,72 @@ def cmd_baselines(args):
         print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
 
 
-def cmd_model(args):
+def _publish(result: dict, name: str, outcome: str, prefix: str = "") -> None:
+    """Save the averages and charts to docs/, and print the headline."""
     from .charts import by_year_chart, effects_chart
-    from .regression import report
+    out = ROOT / "docs"
+    out.mkdir(exist_ok=True)
+    (out / f"{name}.json").write_text(json.dumps(result, indent=2) + "\n")
+    (out / f"{prefix}effects.svg").write_text(effects_chart(result["effects"], outcome))
+    (out / f"{prefix}by_year.svg").write_text(by_year_chart(result["by_year"], result["rival"]))
+
+    print(f"{result['tasks']} tasks over {result['quarters']} quarters it hadn't seen; "
+          f"the answer was yes in {result['share_up']:.0%}\n")
+    for rule, m in sorted(result["scores"].items(), key=lambda kv: kv[1]["brier"]):
+        print(f"  {rule:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
+    v = result["regression_versus"][result["rival"]]
+    print(f"\nVersus {result['rival']}: skill {v['skill']:+.1%}, Brier difference "
+          f"{v['brier_difference']['mean']:+.4f} {v['brier_difference']['ci95']}")
+    print(f"\nEffect of a one-standard-deviation rise on the chance of {outcome} (percentage points)")
+    for e in result["effects"]:
+        clear = e["ci95"][0] > 0 or e["ci95"][1] < 0
+        note = ("   (unclear)" if not clear else "   <- analysts seem to miss this" if e["expected_sign"] == 0
+                else "" if e["points"] * e["expected_sign"] > 0 else "   <- opposite of expected")
+        print(f"  {e['feature']:20} {e['points']:+5.1f}  {e['ci95']}{note}")
+    print(f"\nFull results and charts: {out.relative_to(ROOT)}/")
+
+
+def cmd_model(args):
+    from .features import FeatureBuilder
+    from .regression import BEAT_LAST_YEAR, report
     from .tasks import load_tasks, quarterly_eps
     tasks = load_tasks(Path(args.tasks))
     facts = {t: _facts(t) for t in sorted({t.ticker for t in tasks})}
-    result, forecasts = report(tasks, facts, {t: quarterly_eps(f, t) for t, f in facts.items()}, date.today())
+    builder = FeatureBuilder(facts, {t: quarterly_eps(f, t) for t, f in facts.items()})
+    result, forecasts = report(tasks, {t.task_id: builder.build(t) for t in tasks}, BEAT_LAST_YEAR, date.today())
     (DATA_DIR / "regression.json").write_text(json.dumps(forecasts))
-    out = ROOT / "docs"
-    out.mkdir(exist_ok=True)
-    (out / "regression.json").write_text(json.dumps(result, indent=2) + "\n")
-    (out / "effects.svg").write_text(effects_chart(result["effects"]))
-    (out / "by_year.svg").write_text(by_year_chart(result["by_year"]))
+    _publish(result, "regression", "a rise in earnings per share")
 
-    print(f"{result['tasks']} tasks over {result['quarters']} quarters it hadn't seen; "
-          f"EPS rose in {result['share_up']:.0%}\n")
-    for name, m in sorted(result["scores"].items(), key=lambda kv: kv[1]["brier"]):
-        print(f"  {name:18} Brier {m['brier']:.4f}   accuracy {m['accuracy']:.1%}")
-    v = result["regression_versus"]["persistence"]
-    print(f"\nVersus persistence: skill {v['skill']:+.1%}, Brier difference "
-          f"{v['brier_difference']['mean']:+.4f} {v['brier_difference']['ci95']}")
-    print("\nEffect of a one-standard-deviation rise on the chance EPS is up (percentage points)")
-    for e in result["effects"]:
-        odd = "" if e["points"] * e["expected_sign"] > 0 else "   <- opposite of expected"
-        print(f"  {e['feature']:20} {e['points']:+5.1f}  {e['ci95']}{odd}")
-    print(f"\nFull results and charts: {out.relative_to(ROOT)}/")
+
+def cmd_consensus(args):
+    from .consensus import ConsensusFeatures, build_tasks, codes, load
+    from .features import FeatureBuilder
+    from .regression import BEAT_ANALYSTS, report
+    from .tasks import quarterly_eps, save_tasks
+    universe = _tickers(argparse.Namespace(tickers=None))
+    if args.codes:
+        print("\n".join(codes(universe)))
+        return
+    path = Path(args.file)
+    if not path.exists():
+        raise SystemExit(f"{path} not found. See 'Beating analysts' in README.md for how to get it from WRDS.")
+    quarters, info = load(path, universe)
+    tasks, dropped = build_tasks(quarters, date(2010, 1, 1))
+    print("Your file (safe to share, no data values):")
+    for k, v in {**info, "tasks": len(tasks), "left_out": dropped}.items():
+        print(f"  {k:22} {v if v not in ([], {}) else 'none'}")
+    if args.check:
+        return
+    facts = {t: _facts(t) for t in universe}
+    if not any(facts.values()):
+        raise SystemExit("\nNo SEC data yet. Run: uv run era download --facts-only --contact your@email")
+    facts = {t: f for t, f in facts.items() if f}
+    builder = ConsensusFeatures(quarters, tasks, FeatureBuilder(
+        facts, {t: quarterly_eps(f, t) for t, f in facts.items()}))
+    save_tasks(tasks, DATA_DIR / "consensus_tasks.jsonl")
+    result, _ = report(tasks, {t.task_id: builder.build(t) for t in tasks}, BEAT_ANALYSTS, date.today())
+    print()
+    _publish(result, "consensus", "beating analysts", "consensus_")
 
 
 def cmd_compare(args):
@@ -310,6 +350,7 @@ def main(argv=None):
     d.add_argument("--tickers", nargs="*")
     d.add_argument("--since", default="2015-01-01")
     d.add_argument("--facts-only", action="store_true", help="EPS history only (a minute, not an hour)")
+    d.add_argument("--contact", help="your email, which the SEC asks for (or set SEC_USER_AGENT in .env)")
     d.set_defaults(fn=cmd_download)
 
     t = sub.add_parser("tasks", help="build point-in-time prediction tasks")
@@ -328,6 +369,12 @@ def main(argv=None):
     m = sub.add_parser("model", help="fit and test the regression benchmark (no API calls)")
     m.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
     m.set_defaults(fn=cmd_model)
+
+    cs = sub.add_parser("consensus", help="can the regression tell who will beat analysts? (needs WRDS data)")
+    cs.add_argument("file", nargs="?", default=str(DATA_DIR / "ibes.csv"))
+    cs.add_argument("--check", action="store_true", help="only check the file")
+    cs.add_argument("--codes", action="store_true", help="list the tickers to ask WRDS for")
+    cs.set_defaults(fn=cmd_consensus)
 
     r = sub.add_parser("run", help="run setup A, B or C")
     r.add_argument("--setup", choices=["A", "B", "C"], required=True)

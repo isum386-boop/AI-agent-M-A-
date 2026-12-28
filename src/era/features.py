@@ -33,6 +33,24 @@ FEATURES: dict[str, tuple[str, int, str]] = {
     "market_sales_growth": ("median sales growth across all firms' latest results", 1,
                             "economy-wide demand"),
 }
+CONSENSUS_FEATURES: dict[str, tuple[str, int, str]] = {
+    "beat_record": ("share of the firm's last four quarters that beat analysts", 1,
+                    "some firms habitually guide analysts low"),
+    "last_surprise": ("size of the latest surprise", 1,
+                      "analysts adjust too slowly to news"),
+    "revision": ("change in the median estimate over the past three months", 1,
+                 "revisions tend to continue in the same direction"),
+    "upgrade_balance": ("analysts raising minus lowering estimates this month, as a share", 1,
+                        "the same, but counting analysts instead of cents"),
+    "disagreement": ("spread of estimates relative to their size", -1,
+                     "firms hard to forecast lose their easy beats"),
+    "beat_breadth": ("share of all firms whose latest results beat analysts", 1,
+                     "firms share the same economy"),
+    "eps_momentum": ("latest quarter's EPS change on a year earlier", 0,
+                     "public, so analysts should already have used it"),
+    "sales_growth": ("latest quarter's sales growth on a year earlier", 0,
+                     "public, so analysts should already have used it"),
+}
 SALES = ("RevenueFromContractWithCustomerExcludingAssessedTax",
          "RevenueFromContractWithCustomerIncludingAssessedTax", "Revenues",
          "RevenuesNetOfInterestExpense", "SalesRevenueNet", "SalesRevenueGoodsNet")

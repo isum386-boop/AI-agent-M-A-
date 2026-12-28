@@ -59,6 +59,7 @@ class Task:
     reported_on: date | None      # when the target EPS first appeared in a 10-Q/10-K
     known_prior_eps: float | None = None  # prior-year EPS as the analyst saw it at as_of
     derived: bool = False
+    target: str = "last_year"  # or "analysts": licensed data, never sent to an AI model
 
     def to_json(self) -> dict:
         return {k: (v.isoformat() if isinstance(v, date) else v) for k, v in asdict(self).items()}

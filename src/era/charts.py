@@ -17,7 +17,15 @@ LABELS = {
     "tough_comparison": "Unusually good quarter a year ago",
     "breadth": "More firms reporting higher earnings",
     "market_sales_growth": "Sales growing across all firms",
+    "beat_record": "Beat analysts in recent quarters",
+    "last_surprise": "Big positive surprise last time",
+    "revision": "Estimates raised over three months",
+    "upgrade_balance": "More analysts raising than lowering",
+    "disagreement": "Analysts disagree",
+    "beat_breadth": "More firms beating analysts",
 }
+RIVALS = {"persistence": "simple rule: a rise follows a rise",
+          "firm_base_rate": "simple rule: the firm's own record"}
 
 
 def _text(x, y, s, size=13, fill=INK, anchor="start", weight=400) -> str:
@@ -40,7 +48,7 @@ def _svg(height: int, title: str, description: str, body: list[str]) -> str:
             f'<rect width="{W}" height="{height}" rx="8" fill="{SURFACE}"/>\n' + "\n".join(body) + "\n</svg>\n")
 
 
-def effects_chart(effects: list[dict]) -> str:
+def effects_chart(effects: list[dict], outcome: str = "a rise in earnings per share") -> str:
     rows = sorted(effects, key=lambda e: -e["points"])
     left, right, top, step = 300, W - 70, 100, 36
     limit = max(abs(v) for e in rows for v in e["ci95"])
@@ -49,10 +57,10 @@ def effects_chart(effects: list[dict]) -> str:
 
     def x(v):
         return left + (v + limit) / (2 * limit) * (right - left)
-    title = "What predicts a rise in earnings per share"
+    title = f"What predicts {outcome}"
     body = [_text(24, 34, title, 18, weight=600),
-            _text(24, 56, "Change in the chance of a rise, in percentage points, when each is one standard "
-                          "deviation higher", 13, MUTED),
+            _text(24, 56, "Change in its chance, in percentage points, when each is one standard deviation "
+                          "higher", 13, MUTED),
             _dot(30, 76, BLUE), _text(42, 80, "clear effect", 12, MUTED),
             _dot(130, 76, GREY), _text(142, 80, "can't be told apart from zero", 12, MUTED)]
     for v in range(-limit, limit + 1, 5):
@@ -70,22 +78,22 @@ def effects_chart(effects: list[dict]) -> str:
         f"{LABELS[e['feature']]} {e['points']:+.1f} points" for e in rows), body)
 
 
-def by_year_chart(years: list[dict]) -> str:
+def by_year_chart(years: list[dict], rival: str = "persistence") -> str:
     left, right, top, step = 90, W - 40, 100, 30
-    values = [y[k] for y in years for k in ("regression", "persistence")] + [0.25]
+    values = [y[k] for y in years for k in ("regression", "rival")] + [0.25]
     lo, hi = int(min(values) * 50) / 50, (int(max(values) * 50) + 1) / 50
     bottom = top + step * len(years)
 
     def x(v):
         return left + (v - lo) / (hi - lo) * (right - left)
-    gaps = [y["persistence"] - y["regression"] for y in years]
+    gaps = [y["rival"] - y["regression"] for y in years]
     wins, ties = sum(g > TIE for g in gaps), sum(abs(g) <= TIE for g in gaps)
     title = (f"The regression beat the simple rule in {wins} of {len(years)} years"
              + (f" and tied in {ties}" if ties else ""))
     body = [_text(24, 34, title, 18, weight=600),
             _text(24, 56, "Brier score on quarters it hadn't seen. Further left is better.", 13, MUTED),
             _dot(30, 76, BLUE), _text(42, 80, "regression", 12, MUTED),
-            _dot(126, 76, GREY), _text(138, 80, "simple rule: a rise follows a rise", 12, MUTED)]
+            _dot(126, 76, GREY), _text(138, 80, RIVALS[rival], 12, MUTED)]
     for i in range(round((hi - lo) / 0.02) + 1):
         v = lo + 0.02 * i
         body += [_line(x(v), top, x(v), bottom), _text(x(v), bottom + 18, f"{v:.2f}", 12, MUTED, "middle")]
@@ -94,7 +102,7 @@ def by_year_chart(years: list[dict]) -> str:
     for i, r in enumerate(years):
         y = top + step * (i + 0.5)
         body += [_text(left - 24, y + 4, str(r["year"]), 13, anchor="end"),
-                 _line(x(r["regression"]), y, x(r["persistence"]), y, GREY, 2),
-                 _dot(x(r["persistence"]), y, GREY), _dot(x(r["regression"]), y, BLUE)]
+                 _line(x(r["regression"]), y, x(r['rival']), y, GREY, 2),
+                 _dot(x(r['rival']), y, GREY), _dot(x(r["regression"]), y, BLUE)]
     return _svg(bottom + 34, title, title + ". " + "; ".join(
-        f"{r['year']}: regression {r['regression']:.3f}, simple rule {r['persistence']:.3f}" for r in years), body)
+        f"{r['year']}: regression {r['regression']:.3f}, simple rule {r['rival']:.3f}" for r in years), body)

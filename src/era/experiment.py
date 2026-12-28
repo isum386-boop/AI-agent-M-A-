@@ -79,6 +79,9 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
         setup_name: str, protocol: str = "independent", rounds: int = 0,
         recall: bool = False, log=print) -> int:
+    if any(t.target != "last_year" for t in tasks):
+        raise ValueError("These tasks contain I/B/E/S data from WRDS, whose rules ban loading it "
+                         "into generative AI tools. Use `era consensus` instead.")
     if protocol not in ("independent", "reflect", "debate"):
         raise ValueError(f"Unknown protocol {protocol}")
     if protocol == "independent":

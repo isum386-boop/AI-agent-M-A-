@@ -3,6 +3,7 @@
   "tasks": 1716,
   "quarters": 37,
   "share_up": 0.628,
+  "rival": "persistence",
   "scores": {
     "regression": {
       "n": 1716,
@@ -99,63 +100,63 @@
       "n": 192,
       "share_up": 0.786,
       "regression": 0.1817,
-      "persistence": 0.1865
+      "rival": 0.1865
     },
     {
       "year": 2019,
       "n": 189,
       "share_up": 0.593,
       "regression": 0.2366,
-      "persistence": 0.2381
+      "rival": 0.2381
     },
     {
       "year": 2020,
       "n": 192,
       "share_up": 0.516,
       "regression": 0.2342,
-      "persistence": 0.2587
+      "rival": 0.2587
     },
     {
       "year": 2021,
       "n": 194,
       "share_up": 0.794,
       "regression": 0.1503,
-      "persistence": 0.1703
+      "rival": 0.1703
     },
     {
       "year": 2022,
       "n": 200,
       "share_up": 0.485,
       "regression": 0.2398,
-      "persistence": 0.2549
+      "rival": 0.2549
     },
     {
       "year": 2023,
       "n": 198,
       "share_up": 0.611,
       "regression": 0.1913,
-      "persistence": 0.2069
+      "rival": 0.2069
     },
     {
       "year": 2024,
       "n": 198,
       "share_up": 0.571,
       "regression": 0.2089,
-      "persistence": 0.2246
+      "rival": 0.2246
     },
     {
       "year": 2025,
       "n": 199,
       "share_up": 0.638,
       "regression": 0.1946,
-      "persistence": 0.1947
+      "rival": 0.1947
     },
     {
       "year": 2026,
       "n": 154,
       "share_up": 0.675,
       "regression": 0.1866,
-      "persistence": 0.2055
+      "rival": 0.2055
     }
   ],
   "calibration": [

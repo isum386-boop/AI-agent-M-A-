@@ -2,7 +2,7 @@
 <title>What predicts a rise in earnings per share</title>
 <rect width="760" height="412" rx="8" fill="#ffffff"/>
 <text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="600">What predicts a rise in earnings per share</text>
-<text x="24.0" y="56.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Change in the chance of a rise, in percentage points, when each is one standard deviation higher</text>
+<text x="24.0" y="56.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Change in its chance, in percentage points, when each is one standard deviation higher</text>
 <circle cx="30.0" cy="76.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <text x="42.0" y="80.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">clear effect</text>
 <circle cx="130.0" cy="76.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>

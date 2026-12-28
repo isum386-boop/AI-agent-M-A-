@@ -8,9 +8,11 @@ import pytest
 from conftest import entry, facts_from
 
 from era.charts import by_year_chart, effects_chart
-from era.features import FeatureBuilder, scaled_change, yoy_series
-from era.regression import NAMES, Logit, calibration, effects, walk_forward
+from era.features import FEATURES, FeatureBuilder, scaled_change, yoy_series
+from era.regression import BEAT_LAST_YEAR, Logit, calibration, effects, walk_forward
 from era.tasks import Task, quarterly_eps
+
+NAMES = list(FEATURES)
 
 
 def test_scaled_change_copes_with_losses_and_zero():
@@ -105,7 +107,7 @@ def test_walk_forward_ignores_outcomes_not_yet_published():
 
 def test_effects_find_the_feature_that_matters():
     tasks, feats = _panel()
-    e = {x["feature"]: x for x in effects(tasks, feats, 3.0)}
+    e = {x["feature"]: x for x in effects(tasks, feats, 3.0, BEAT_LAST_YEAR)}
     assert e["eps_momentum"]["ci95"][0] > 15
     assert sum(x["ci95"][0] <= 0 <= x["ci95"][1] for n, x in e.items() if n != "eps_momentum") >= 5
 
@@ -117,10 +119,10 @@ def test_calibration_groups():
 
 def test_charts_are_valid_and_do_not_overclaim():
     import xml.dom.minidom
-    years = [{"year": 2020 + i, "regression": r, "persistence": p}
+    years = [{"year": 2020 + i, "regression": r, "rival": p}
              for i, (r, p) in enumerate([(0.20, 0.22), (0.21, 0.2101), (0.24, 0.23)])]
     svg = by_year_chart(years)
     xml.dom.minidom.parseString(svg)
     assert "beat the simple rule in 1 of 3 years and tied in 1" in svg
     tasks, feats = _panel()
-    xml.dom.minidom.parseString(effects_chart(effects(tasks, feats, 3.0)))
+    xml.dom.minidom.parseString(effects_chart(effects(tasks, feats, 3.0, BEAT_LAST_YEAR)))

@@ -88,6 +88,48 @@ apart. Check any other line-up first: `era design --models ...` (no API calls).
 Open-weight models are pinned to one US host. Qwen-Max can only be run by Alibaba, so its
 prompts go there; every input is a public filing.
 
+## Beating analysts (needs WRDS)
+
+"Beat last year" is a soft target. The one markets react to is **beating analysts' forecasts**.
+`era consensus` tests the same kind of regression on it, using I/B/E/S estimates.
+
+> **Keep the data on your own computer.** WRDS bans sharing it and
+> [loading it into generative AI tools](https://wrds-www.wharton.upenn.edu/pages/about/ai-policy-on-chatgpt-and-other-generative-ai-tools/).
+> Don't upload the file to a chatbot or open it with an AI coding tool. Git ignores it, `era run`
+> refuses to send it to a model, and `era consensus` prints and saves averages only.
+
+1. In WRDS, open **I/B/E/S → Summary History → Summary Statistics** (the adjusted file, not
+   "unadjusted"). Your library can tell you whether I/B/E/S is in its subscription.
+2. Fill in the form:
+
+   | Field | Choose |
+   |---|---|
+   | Dates | January 2009 to today |
+   | Company codes | Official Ticker (OFTIC); upload [`wrds_codes.txt`](wrds_codes.txt) |
+   | Measure | EPS |
+   | Forecast period (FPI) | 6 and 7: the next two fiscal quarters |
+   | Variables | TICKER, OFTIC, STATPERS, FPI, MEASURE, CURCODE, NUMEST, NUMUP, NUMDOWN, MEDEST, STDEV, FPEDATS, ACTUAL, ANNDATS_ACT |
+   | Output | CSV, dates as YYYY-MM-DD |
+
+3. Save it as `data/ibes.csv`, then:
+
+```bash
+uv run era consensus --check
+```
+```bash
+uv run era download --facts-only --contact your@email
+```
+```bash
+uv run era consensus
+```
+
+The first command describes the file without showing any of its values, and says what to fix.
+
+**The plan, fixed before seeing any data.** Eight predictors, the same penalty as above, tested on
+every quarter from 2018. Main question: does it beat each firm's own record of beating analysts?
+Six predictors come from the estimates. The other two, sales growth and earnings momentum, are a
+test of the analysts: that information is public, so it shouldn't help.
+
 ## The scores to beat
 
 Brier score, lower is better. The right-hand column is the fair fight: quarters that ended after
@@ -200,7 +242,8 @@ era resolve 2026q4 && era score results/2026q4-resolved
 - **Q4 is derived** (full year minus nine months). Where companies also printed Q4, the
   up/down label matched in 299 of 301 cases.
 - **One prompt.** Different debate wording could make models more or less willing to agree.
-- **Target.** "Beat last year" is easier than "beat analysts". With WRDS access, swap in I/B/E/S consensus.
+- **Two definitions of EPS.** Analysts forecast "street" EPS, which leaves out one-off items; the
+  rest of the project uses the official GAAP figure.
 
 ## Code
 ```
@@ -212,7 +255,8 @@ src/era/agents.py      prompts and reading the answers
 src/era/experiment.py  who answers x how they work together
 src/era/features.py    the seven predictors, from filings made before the forecast date
 src/era/regression.py  the no-AI benchmark: walk-forward logistic regression
-src/era/charts.py      the two charts above
+src/era/consensus.py   the beat-the-analysts target, run on your own computer
+src/era/charts.py      the charts
 src/era/stats.py       clustered standard errors
 src/era/scoring.py     baselines, skill, memorisation, debate analysis, the 2x2
 src/era/diversity.py   shared blind spots; pairwise debates; line-up check

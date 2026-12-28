@@ -8,3 +8,11 @@ data/*
 results/*
 !results/.gitkeep
 .llm_cache/
+
+# Licensed data must never be committed, wherever it is saved
+*ibes*.csv
+*ibes*.gz
+*ibes*.zip
+*.sas7bdat
+
+uv.lock
