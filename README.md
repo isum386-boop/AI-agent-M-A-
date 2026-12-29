@@ -103,22 +103,20 @@ quarterly results from 2018 to 2026**. Firms beat the median estimate **80%** of
 | Coin flip | 0.250 | 50% |
 
 It beats each firm's own record by 0.018 (95% interval 0.008 to 0.027, clustered by firm and
-quarter), which was the comparison fixed in advance. Its value is in its probabilities: because
+quarter), which was the comparison fixed in advance. It also beats the toughest rule, persistence,
+by 0.014 (0.007 to 0.020). Its value is in its probabilities: because
 beats are so common, it is hardly more *accurate* than always saying "beat".
 
-| One standard deviation higher | Change in the chance of a beat | 95% interval |
-|---|---|---|
-| Beat analysts in recent quarters | **+8.2 points** | 6.0 to 10.4 |
-| More analysts raising than lowering estimates | **+4.8** | 2.5 to 7.1 |
-| Analysts disagree | **−2.1** | −3.7 to −0.4 |
-| More firms beating analysts | +2.1 | −0.2 to 4.4 |
-| Size of the last surprise | +1.5 | −0.4 to 3.4 |
-| Sales growing | +0.4 | −1.5 to 2.2 |
-| Estimates raised over three months | −0.2 | −2.0 to 1.5 |
-| Earnings rose last quarter | −0.9 | −2.5 to 0.8 |
+![Effect of each predictor on the chance of beating analysts](docs/consensus_effects.svg)
+
+![Brier score by year, regression against the firm's own record](docs/consensus_by_year.svg)
 
 - **Sales growth predicts beating last year but not beating analysts.** It was the strongest
   positive signal in the first result and is indistinguishable from zero here.
+- **Two signals do nearly all the work:** the firm's recent record of beating analysts, and more
+  analysts raising than lowering their estimates.
+- **It is a little too cautious at the top.** In its two most confident fifths it said 85% and 88%;
+  firms beat 92% of the time in both.
 - **The design was fixed first**, and
   [committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/99b7b63) before any I/B/E/S
   data had been seen.

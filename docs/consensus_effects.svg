@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 448" width="760" height="448" role="img" aria-label="What predicts beating analysts: Beat analysts in recent quarters +8.2 points; More analysts raising than lowering +4.8 points; More firms beating analysts +2.1 points; Big positive surprise last time +1.5 points; Sales growing +0.4 points; Estimates raised over three months -0.2 points; Earnings rose last quarter -0.9 points; Analysts disagree -2.1 points" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>What predicts beating analysts</title>
+<rect width="760" height="448" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="600">What predicts beating analysts</text>
+<text x="24.0" y="56.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Change in its chance, in percentage points, when each is one standard deviation higher</text>
+<circle cx="30.0" cy="76.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="42.0" y="80.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">clear effect</text>
+<circle cx="130.0" cy="76.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="142.0" y="80.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">can&#x27;t be told apart from zero</text>
+<line x1="300.0" y1="100.0" x2="300.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="300.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-15</text>
+<line x1="365.0" y1="100.0" x2="365.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="365.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-10</text>
+<line x1="430.0" y1="100.0" x2="430.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="430.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-5</text>
+<line x1="495.0" y1="100.0" x2="495.0" y2="388.0" stroke="#a3a3a3" stroke-width="1.0" />
+<text x="495.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="560.0" y1="100.0" x2="560.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="560.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+5</text>
+<line x1="625.0" y1="100.0" x2="625.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="625.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+10</text>
+<line x1="690.0" y1="100.0" x2="690.0" y2="388.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="690.0" y="406.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+15</text>
+<text x="286.0" y="122.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Beat analysts in recent quarters</text>
+<line x1="573.0" y1="118.0" x2="630.2" y2="118.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="601.6" cy="118.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="122.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">+8.2</text>
+<text x="286.0" y="158.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">More analysts raising than lowering</text>
+<line x1="527.5" y1="154.0" x2="587.3" y2="154.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="557.4" cy="154.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="158.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">+4.8</text>
+<text x="286.0" y="194.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">More firms beating analysts</text>
+<line x1="492.4" y1="190.0" x2="552.2" y2="190.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="522.3" cy="190.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="194.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">+2.1</text>
+<text x="286.0" y="230.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Big positive surprise last time</text>
+<line x1="489.8" y1="226.0" x2="539.2" y2="226.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="514.5" cy="226.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="230.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">+1.5</text>
+<text x="286.0" y="266.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Sales growing</text>
+<line x1="475.5" y1="262.0" x2="523.6" y2="262.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="500.2" cy="262.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="266.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">+0.4</text>
+<text x="286.0" y="302.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Estimates raised over three months</text>
+<line x1="469.0" y1="298.0" x2="514.5" y2="298.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="492.4" cy="298.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="302.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.2</text>
+<text x="286.0" y="338.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Earnings rose last quarter</text>
+<line x1="462.5" y1="334.0" x2="505.4" y2="334.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="483.3" cy="334.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="338.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.9</text>
+<text x="286.0" y="374.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Analysts disagree</text>
+<line x1="446.9" y1="370.0" x2="489.8" y2="370.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="467.7" cy="370.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="374.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-2.1</text>
+<text x="24.0" y="432.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Lines are 95% intervals, clustered by firm and quarter.</text>
+</svg>
