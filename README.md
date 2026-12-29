@@ -16,8 +16,8 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 |---|---|
 | Does working together help? | **No clear benefit.** Debate was no better than simply taking a second look (240 tasks) |
 | Does it help more when the models are different? | **No clear sign of it** |
-| Can AI beat a simple regression? | **It depends on the question.** At "beat last year", four models after debate were slightly better, by a margin that only just counts. At "beat analysts", one model was clearly worse |
-| Do US and Chinese models share blind spots? | Not analysed yet |
+| Can AI beat a simple regression? | **It depends on the question.** At "beat last year", four models after debate knew something the regression didn't. At "beat analysts", one model was clearly worse and added nothing clear |
+| Do US and Chinese models share blind spots? | **All four models share a lot of them**, but country makes no clear difference |
 
 ## First result: a simple regression is hard to beat
 
@@ -288,9 +288,47 @@ whether EPS would beat last year on **240 quarterly results none of them can hav
   more, so a small benefit could be hiding. A large one is unlikely.
 - **The pilot flattered debate.** On the first 40 tasks the benefit looked nearly three times as big
   (0.010).
-- **An unplanned finding, to treat with care:** four different models after debate beat the
-  regression by 0.029 (0.000 to 0.057). The interval only just excludes zero, the comparison
-  wasn't part of the plan, and all the data comes from seven quarters.
+### Does the AI know something the regression doesn't?
+
+At "beat last year", **yes**. On the same 240 quarters, using the four different models after debate:
+
+| | Brier score | Ranking (0.5 = guessing) |
+|---|---|---|
+| AI | 0.164 | 0.82 |
+| Average of the two | 0.171 | **0.84** |
+| Regression | 0.193 | 0.76 |
+
+With the regression's forecast held fixed, an AI forecast one standard deviation higher meant a
+**17-point higher chance** of a rise (95% interval 8 to 27). Adding the AI to the regression
+improved it by 0.022 (0.006 to 0.038). This comparison wasn't in the plan for the full run, and
+all the data comes from seven quarters.
+
+**A fairness check, because the regression had a blind spot.** The AI's prompt shows a firm's recent
+EPS next to the figure it has to beat. The seven original predictors never compare those directly.
+Adding that one comparison, chosen on data up to 2017 and
+[committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/db4092c) before being tried on later
+years, cuts the regression's Brier score on 1,716 quarters from 0.203 to **0.190**. So part of the
+AI's lead came from a number, not from reading. `era link teamwork-diverse-debate --tough` measures
+how much is left.
+
+### Do models from different countries make different mistakes?
+
+For each pair: on quarters with the same outcome, do they lean the same way (0 = independent,
+1 = identical)?
+
+| Pair | Shared blind spots | 95% interval |
+|---|---|---|
+| DeepSeek + Qwen (both Chinese) | 0.66 | 0.54 to 0.77 |
+| DeepSeek + Llama | 0.53 | 0.37 to 0.68 |
+| DeepSeek + gpt-oss | 0.52 | 0.38 to 0.67 |
+| Llama + Qwen | 0.49 | 0.29 to 0.68 |
+| gpt-oss + Qwen | 0.40 | 0.21 to 0.59 |
+| gpt-oss + Llama (both American) | 0.37 | 0.24 to 0.50 |
+
+- **Every pair overlaps clearly.** Two models were both wrong 16% to 20% of the time; if their
+  mistakes were unrelated it would be 6% to 8%.
+- **Sharing a country makes no clear difference** (0.03 more overlap, −0.05 to 0.11). The two Chinese
+  models overlap the most and the two American ones the least.
 
 ## The scores to beat
 

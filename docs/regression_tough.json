@@ -1,0 +1,281 @@
+{
+  "test_period": "quarters ending after 2017-12-31",
+  "tasks": 1716,
+  "quarters": 37,
+  "share_up": 0.628,
+  "rival": "persistence",
+  "scores": {
+    "regression": {
+      "n": 1716,
+      "brier": 0.19,
+      "log_loss": 0.5604,
+      "accuracy": 0.715
+    },
+    "coin_flip": {
+      "n": 1716,
+      "brier": 0.25,
+      "log_loss": 0.6931,
+      "accuracy": 0.372
+    },
+    "firm_base_rate": {
+      "n": 1716,
+      "brier": 0.2377,
+      "log_loss": 0.6712,
+      "accuracy": 0.608
+    },
+    "recent_base_rate": {
+      "n": 1716,
+      "brier": 0.238,
+      "log_loss": 0.6708,
+      "accuracy": 0.619
+    },
+    "persistence": {
+      "n": 1716,
+      "brier": 0.2158,
+      "log_loss": 0.6222,
+      "accuracy": 0.662
+    }
+  },
+  "regression_versus": {
+    "coin_flip": {
+      "skill": 0.24,
+      "brier_difference": {
+        "mean": -0.06,
+        "n": 1716,
+        "ci95": [
+          -0.0758,
+          -0.0443
+        ],
+        "detectable": 0.0223,
+        "firms": 50,
+        "quarters": 37
+      }
+    },
+    "firm_base_rate": {
+      "skill": 0.201,
+      "brier_difference": {
+        "mean": -0.0477,
+        "n": 1716,
+        "ci95": [
+          -0.0607,
+          -0.0348
+        ],
+        "detectable": 0.0183,
+        "firms": 50,
+        "quarters": 37
+      }
+    },
+    "recent_base_rate": {
+      "skill": 0.202,
+      "brier_difference": {
+        "mean": -0.0481,
+        "n": 1716,
+        "ci95": [
+          -0.0607,
+          -0.0354
+        ],
+        "detectable": 0.0179,
+        "firms": 50,
+        "quarters": 37
+      }
+    },
+    "persistence": {
+      "skill": 0.12,
+      "brier_difference": {
+        "mean": -0.0258,
+        "n": 1716,
+        "ci95": [
+          -0.0359,
+          -0.0158
+        ],
+        "detectable": 0.0142,
+        "firms": 50,
+        "quarters": 37
+      }
+    }
+  },
+  "by_year": [
+    {
+      "year": 2018,
+      "n": 192,
+      "share_up": 0.786,
+      "regression": 0.1783,
+      "rival": 0.1865
+    },
+    {
+      "year": 2019,
+      "n": 189,
+      "share_up": 0.593,
+      "regression": 0.2151,
+      "rival": 0.2381
+    },
+    {
+      "year": 2020,
+      "n": 192,
+      "share_up": 0.516,
+      "regression": 0.2183,
+      "rival": 0.2587
+    },
+    {
+      "year": 2021,
+      "n": 194,
+      "share_up": 0.794,
+      "regression": 0.1403,
+      "rival": 0.1703
+    },
+    {
+      "year": 2022,
+      "n": 200,
+      "share_up": 0.485,
+      "regression": 0.2378,
+      "rival": 0.2549
+    },
+    {
+      "year": 2023,
+      "n": 198,
+      "share_up": 0.611,
+      "regression": 0.1818,
+      "rival": 0.2069
+    },
+    {
+      "year": 2024,
+      "n": 198,
+      "share_up": 0.571,
+      "regression": 0.1793,
+      "rival": 0.2246
+    },
+    {
+      "year": 2025,
+      "n": 199,
+      "share_up": 0.638,
+      "regression": 0.185,
+      "rival": 0.1947
+    },
+    {
+      "year": 2026,
+      "n": 154,
+      "share_up": 0.675,
+      "regression": 0.1697,
+      "rival": 0.2055
+    }
+  ],
+  "calibration": [
+    {
+      "n": 343,
+      "forecast": 0.336,
+      "happened": 0.306
+    },
+    {
+      "n": 343,
+      "forecast": 0.556,
+      "happened": 0.472
+    },
+    {
+      "n": 344,
+      "forecast": 0.658,
+      "happened": 0.666
+    },
+    {
+      "n": 343,
+      "forecast": 0.745,
+      "happened": 0.819
+    },
+    {
+      "n": 343,
+      "forecast": 0.88,
+      "happened": 0.878
+    }
+  ],
+  "effects": [
+    {
+      "feature": "eps_momentum",
+      "points": 1.2,
+      "ci95": [
+        -5.1,
+        7.4
+      ],
+      "expected_sign": 1,
+      "missing": 0.0
+    },
+    {
+      "feature": "eps_trend",
+      "points": 5.0,
+      "ci95": [
+        2.4,
+        7.6
+      ],
+      "expected_sign": 1,
+      "missing": 0.001
+    },
+    {
+      "feature": "sales_growth",
+      "points": 9.8,
+      "ci95": [
+        6.0,
+        13.6
+      ],
+      "expected_sign": 1,
+      "missing": 0.055
+    },
+    {
+      "feature": "margin_change",
+      "points": -4.1,
+      "ci95": [
+        -9.2,
+        1.0
+      ],
+      "expected_sign": 1,
+      "missing": 0.06
+    },
+    {
+      "feature": "tough_comparison",
+      "points": -7.5,
+      "ci95": [
+        -10.8,
+        -4.2
+      ],
+      "expected_sign": -1,
+      "missing": 0.002
+    },
+    {
+      "feature": "breadth",
+      "points": 2.0,
+      "ci95": [
+        -1.2,
+        5.3
+      ],
+      "expected_sign": 1,
+      "missing": 0.0
+    },
+    {
+      "feature": "market_sales_growth",
+      "points": -0.9,
+      "ci95": [
+        -3.9,
+        2.2
+      ],
+      "expected_sign": 1,
+      "missing": 0.0
+    },
+    {
+      "feature": "head_start",
+      "points": 14.8,
+      "ci95": [
+        11.2,
+        18.4
+      ],
+      "expected_sign": 1,
+      "missing": 0.0
+    }
+  ],
+  "brier_increase_without": {
+    "eps_momentum": -0.0005,
+    "eps_trend": 0.0004,
+    "sales_growth": 0.0099,
+    "margin_change": 0.0003,
+    "tough_comparison": 0.0018,
+    "breadth": -0.0001,
+    "market_sales_growth": -0.001,
+    "head_start": 0.013
+  }
+}
