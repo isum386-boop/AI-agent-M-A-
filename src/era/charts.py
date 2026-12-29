@@ -17,6 +17,7 @@ LABELS = {
     "tough_comparison": "Unusually good quarter a year ago",
     "breadth": "More firms reporting higher earnings",
     "market_sales_growth": "Sales growing across all firms",
+    "head_start": "Already earning more than the target",
     "beat_record": "Beat analysts in recent quarters",
     "last_surprise": "Big positive surprise last time",
     "revision": "Estimates raised over three months",

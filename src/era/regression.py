@@ -25,7 +25,7 @@ from datetime import date
 
 import numpy as np
 
-from .features import CONSENSUS_FEATURES, FEATURES
+from .features import CONSENSUS_FEATURES, FEATURES, TOUGH_FEATURES
 from .scoring import baselines, brier, metrics
 from .stats import _cluster_variance, mean_ci, t_critical
 from .tasks import Task, quarter_of
@@ -42,6 +42,7 @@ class Plan:
 
 
 BEAT_LAST_YEAR = Plan(FEATURES, "persistence")
+BEAT_LAST_YEAR_TOUGH = Plan(TOUGH_FEATURES, "persistence")  # fairness check for `era link --tough`
 BEAT_ANALYSTS = Plan(CONSENSUS_FEATURES, "firm_base_rate")
 
 

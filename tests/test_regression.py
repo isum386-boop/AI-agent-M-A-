@@ -10,7 +10,7 @@ from conftest import entry, facts_from
 from era.charts import by_year_chart, effects_chart
 from era.features import FEATURES, FeatureBuilder, scaled_change, yoy_series
 from era.regression import BEAT_LAST_YEAR, Logit, calibration, effects, walk_forward
-from era.tasks import Task, quarterly_eps
+from era.tasks import Task, build_tasks, quarterly_eps
 
 NAMES = list(FEATURES)
 
@@ -59,6 +59,17 @@ def test_features_are_identical_when_the_future_is_deleted():
     full = build(facts)
     assert full == build({k: _truncate(f, end) for k, f in facts.items()})
     assert set(full) == set(NAMES) and None not in full.values()
+
+
+def test_head_start_compares_latest_eps_with_the_figure_to_beat():
+    f = _firm(3)
+    hist = quarterly_eps(f, "F3")
+    t = next(t for t in build_tasks(hist, date(2019, 1, 1), date(2019, 12, 31)) if t.period_end.month == 6)
+    b = FeatureBuilder({"F3": f}, {"F3": hist})
+    latest = next(o.eps for o in hist if o.period_end == date(2019, 3, 31))
+    assert b.build_tough(t)["head_start"] == pytest.approx(scaled_change(latest, t.known_prior_eps))
+    cut = _truncate(f, t.as_of)
+    assert FeatureBuilder({"F3": cut}, {"F3": quarterly_eps(cut, "F3")}).build_tough(t) == b.build_tough(t)
 
 
 def test_growth_survives_a_change_of_accounting_tag_and_derives_q4():

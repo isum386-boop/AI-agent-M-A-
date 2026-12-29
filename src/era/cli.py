@@ -223,7 +223,7 @@ def _publish(result: dict, name: str, outcome: str, prefix: str = "") -> None:
 
 def cmd_model(args):
     from .features import FeatureBuilder
-    from .regression import BEAT_LAST_YEAR, report
+    from .regression import BEAT_LAST_YEAR, BEAT_LAST_YEAR_TOUGH, report
     from .tasks import load_tasks, quarterly_eps
     tasks = load_tasks(Path(args.tasks))
     facts = {t: _facts(t) for t in sorted({t.ticker for t in tasks})}
@@ -231,6 +231,12 @@ def cmd_model(args):
     result, forecasts = report(tasks, {t.task_id: builder.build(t) for t in tasks}, BEAT_LAST_YEAR, date.today())
     (DATA_DIR / "regression.json").write_text(json.dumps(forecasts))
     _publish(result, "regression", "a rise in earnings per share")
+    tough, forecasts = report(tasks, {t.task_id: builder.build_tough(t) for t in tasks},
+                              BEAT_LAST_YEAR_TOUGH, date.today())
+    (DATA_DIR / "regression_tough.json").write_text(json.dumps(forecasts))
+    (ROOT / "docs" / "regression_tough.json").write_text(json.dumps(tough, indent=2) + "\n")
+    print(f"\nTougher regression, which also compares the latest EPS with the EPS to beat: "
+          f"Brier {tough['scores']['regression']['brier']:.4f}")
 
 
 def cmd_consensus(args):
@@ -273,11 +279,15 @@ def cmd_link(args):
         tasks_file, forecasts_file, needs = "consensus_tasks.jsonl", "consensus_regression.json", "era consensus"
     else:
         tasks_file, forecasts_file, needs = "tasks.jsonl", "regression.json", "era model"
+    if args.tough:
+        if question == "analysts":
+            raise SystemExit("--tough only applies to the last_year question.")
+        forecasts_file = "regression_tough.json"
     if not (DATA_DIR / tasks_file).exists() or not (DATA_DIR / forecasts_file).exists():
         raise SystemExit(f"Run `uv run {needs}` first, so there is a regression to compare with.")
     result = link(rows, load_tasks(DATA_DIR / tasks_file),
                   json.loads((DATA_DIR / forecasts_file).read_text()), load_models())
-    out = RESULTS_DIR / args.name / "link.json"
+    out = RESULTS_DIR / args.name / ("link_tough.json" if args.tough else "link.json")
     out.write_text(json.dumps(result, indent=2) + "\n")
     outcome = "beating analysts" if question == "analysts" else "a rise in earnings per share"
     print(f"Forecasting {outcome}: {result['tasks']} tasks over {result['quarters']} quarters the AI can't "
@@ -480,6 +490,8 @@ def main(argv=None):
 
     ln = sub.add_parser("link", help="does the AI know anything the regression doesn't? (no API calls)")
     ln.add_argument("name", help="the run's --name")
+    ln.add_argument("--tough", action="store_true",
+                    help="compare with the regression that also sees the latest EPS next to the EPS to beat")
     ln.set_defaults(fn=cmd_link)
 
     s = sub.add_parser("score", help="score a run against baselines")

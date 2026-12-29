@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from .tasks import (NINE_MONTHS, QUARTER, YEAR, EpsObs, Task, _entries, _label, _with_comparatives,
-                    _year_before)
+                    _year_before, eps_known_as_of)
 
 # name -> (what it measures, expected sign, why)
 FEATURES: dict[str, tuple[str, int, str]] = {
@@ -33,6 +33,12 @@ FEATURES: dict[str, tuple[str, int, str]] = {
     "market_sales_growth": ("median sales growth across all firms' latest results", 1,
                             "economy-wide demand"),
 }
+# Added after the AI beat the regression at "beat last year", as a fairness check. The AI's
+# prompt shows recent EPS next to the figure to beat; the seven features above never compare
+# the two directly. Chosen on data up to 2017 (Brier 0.2086 against 0.2163).
+TOUGH_FEATURES: dict[str, tuple[str, int, str]] = {**FEATURES, "head_start": (
+    "latest quarter's EPS compared with the EPS to beat", 1,
+    "a firm already earning more than the target only has to stand still")}
 CONSENSUS_FEATURES: dict[str, tuple[str, int, str]] = {
     "beat_record": ("share of the firm's last four quarters that beat analysts", 1,
                     "some firms habitually guide analysts low"),
@@ -104,6 +110,7 @@ def _growth(s: YoY | None) -> float | None:
 
 class FeatureBuilder:
     def __init__(self, facts: dict[str, dict], histories: dict[str, list[EpsObs]]):
+        self.histories = histories
         self.eps: dict[str, dict[date, tuple[date, float]]] = {}
         self.sales = {t: yoy_series(f, SALES) for t, f in facts.items()}
         self.profit = {t: yoy_series(f, PROFIT) for t, f in facts.items()}
@@ -128,6 +135,12 @@ class FeatureBuilder:
         hi = bisect_left(table, (as_of, "", -math.inf))
         latest = {ticker: value for _, ticker, value in table[lo:hi]}
         return average(latest.values()) if len(latest) >= 10 else None
+
+    def build_tough(self, t: Task) -> dict[str, float | None]:
+        known = eps_known_as_of(self.histories[t.ticker], t.as_of)
+        head_start = (scaled_change(known[-1].eps, t.known_prior_eps)
+                      if known and t.known_prior_eps is not None else None)
+        return {**self.build(t), "head_start": head_start}
 
     def build(self, t: Task) -> dict[str, float | None]:
         known = sorted((end, change) for end, (filed, change) in self.eps[t.ticker].items()
