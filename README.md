@@ -210,9 +210,21 @@ only on its earlier forecasts, was used to correct the later ones (318 quarters)
   model's reading of the filings was worth anything.
 - **The sample is small.** 318 quarters can't settle differences this size in either direction.
 
-The other fix is to tell the AI the base rate. `--tell-base-rate` adds one sentence: roughly three
-quarters of large US firms beat (a public FactSet average, not I/B/E/S data). It hasn't been run
-yet, and it would be a second attempt on the same quarters, so report it next to the first.
+**Telling the AI the base rate didn't work either.** In a second attempt on the same quarters, the
+prompt added one sentence: roughly three quarters of large US firms beat (a public FactSet
+average, not I/B/E/S data). The test for success was set beforehand: clear evidence that the AI
+adds something. It failed.
+
+| | First attempt | Told the base rate |
+|---|---|---|
+| Average forecast (83% actually beat) | 57% | 63% |
+| Brier score, as it came | 0.212 | 0.188 |
+| Ranking (0.5 = guessing) | 0.60 | 0.59 |
+| Points it adds to the regression | +3.3 (−0.8 to 7.4) | +2.6 (−1.1 to 6.3) |
+| Corrected, minus past beat rate | −0.002 (−0.008 to 0.004) | −0.000 (−0.006 to 0.005) |
+
+The AI moved only about a third of the way towards the figure it was given, and got no better at
+telling firms apart. The last row uses 318 quarters and the rest use 415.
 
 ### How the comparison works
 
