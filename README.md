@@ -331,9 +331,20 @@ It compares four copies of gpt-oss with four different models, so both teams are
 | Qwen3 235B | Alibaba (China) | Jul 2025 | Jun 2025 |
 
 They were released within five months of each other, are all open-weight and US-hosted, and leave
-about 250 quarters none of them can have seen. The default is a 40-task pilot (about $2.60). Its
-job is to check everything works and to show how many tasks a real answer needs. `--limit 100
---budget 8` extends it and keeps the first 40; `--limit 0` uses every task (about $16).
+about 250 quarters none of them can have seen. The default is a 40-task pilot; `--limit 0` uses
+every task and keeps the pilot's. It costs about $0.04 a task.
+
+**Pilot (40 tasks): nothing settled.** Debate among different models scored best (Brier 0.145,
+against 0.155 for a second look), but every effect's interval includes zero.
+
+**Plan for the full run, fixed after the pilot and before the full run:**
+- Use every available task, once, with no change to the models, prompts or number of rounds. The
+  pilot's 40 tasks are included.
+- Main question: does debate among different models beat a second look? Yes only if the whole 95%
+  interval is below zero.
+- Second question: does debate help different models more than copies? Same rule.
+- With about 240 tasks, effects much smaller than 0.015 will probably stay unclear. That would be
+  reported as "too small to detect here", not as "no effect".
 
 The newer balanced line-up in the table above (Claude, gpt-oss, Qwen-Max, DeepSeek V4) can be used
 with `--models claude gpt_oss qwen_max deepseek`, but leaves only 57 unseen quarters.

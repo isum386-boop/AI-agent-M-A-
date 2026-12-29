@@ -5,7 +5,7 @@ from datetime import date
 from conftest import entry, facts_from
 
 from era.tasks import (Task, build_tasks, eps_known_as_of, load_tasks, quarter_of, quarterly_eps,
-                       resolve_task, save_tasks, spread_sample, upcoming_task)
+                       resolve_task, save_tasks, spread_order, spread_sample, upcoming_task)
 
 Y2023 = (date(2023, 1, 1), date(2023, 12, 31))
 
@@ -89,6 +89,7 @@ def test_pilot_sample_covers_every_quarter_and_grows_consistently():
     assert set(Counter(quarter_of(t.period_end) for t in small).values()) == {2}
     assert big[:12] == small  # raising --limit keeps (and reuses) the earlier tasks
     assert spread_sample(_tasks(), 0) == _tasks()
+    assert spread_order(_tasks())[:40] == big and len(spread_order(_tasks())) == len(_tasks())
 
 
 def test_quarter_of_handles_odd_fiscal_year_ends():

@@ -18,6 +18,8 @@ from pathlib import Path
 
 from .experiment import estimate_cost, run
 from .scoring import two_by_two
+from .stats import clusters_of, mean_ci
+from .tasks import spread_order
 
 ARMS = {"same-reflect": ("same", "reflect"), "same-debate": ("same", "debate"),
         "diverse-reflect": ("diverse", "reflect"), "diverse-debate": ("diverse", "debate")}
@@ -42,6 +44,7 @@ def rows_of(folder: Path) -> list[dict]:
 
 
 def run_all(tasks, team, rounds, llm, store, histories, results: Path, name: str, workers: int, log=print) -> None:
+    tasks = spread_order(tasks)
     for start in range(0, len(tasks), BATCH):
         batch = tasks[start:start + BATCH]
         wanted = {t.task_id for t in batch}
@@ -69,8 +72,16 @@ def summarise(results: Path, name: str, regression: dict[str, float] | None) -> 
     ys = [r["label"] for r in kept]
     out["share_up"] = round(statistics.fmean(ys), 3)
     if regression and all(r["task_id"] in regression for r in kept):
-        out["regression_brier"] = round(statistics.fmean(
-            (regression[r["task_id"]] - y) ** 2 for r, y in zip(kept, ys)), 4)
+        theirs = [(regression[r["task_id"]] - y) ** 2 for r, y in zip(kept, ys)]
+        out["regression_brier"] = round(statistics.fmean(theirs), 4)
+        copies = {r["task_id"]: r for r in rows["same-debate"]}
+        out["versus_regression"] = {
+            name: mean_ci([(p - y) ** 2 - b for p, y, b in zip(ps, ys, theirs)], clusters_of(kept))
+            for name, ps in (("one team of copies, alone", [copies[r["task_id"]]["rounds"][0]["p"] for r in kept]),
+                             ("different models, after debate", [r["p"] for r in kept]))}
+    answers = [m for v in rows.values() for r in v if r["task_id"] in done for x in r["rounds"] for m in x["members"]]
+    out["answers"] = {"total": len(answers), "unreadable": sum(not m["parse_ok"] for m in answers),
+                      "cut_off": sum(m.get("finish_reason") == "length" for m in answers)}
     out["each_model_alone"] = {}
     for i, m in enumerate(kept[0]["rounds"][0]["members"]):
         pairs = [(r["rounds"][0]["members"][i]["probability"], y) for r, y in zip(kept, ys)
@@ -107,6 +118,14 @@ def describe(out: dict, one: str, several: list[str]) -> str:
         lo, hi = e["ci95"]
         lines.append(f"  {text:38}{e['mean']:+.4f}  [{lo:+.4f}, {hi:+.4f}]  "
                      + ("helps" if hi < 0 else "hurts" if lo > 0 else "unclear"))
+    if "versus_regression" in out:
+        lines += ["", "Compared with the regression (negative = the AI is better)"]
+        for text, e in out["versus_regression"].items():
+            lo, hi = e["ci95"]
+            lines.append(f"  {text:38}{e['mean']:+.4f}  [{lo:+.4f}, {hi:+.4f}]  "
+                         + ("AI better" if hi < 0 else "regression better" if lo > 0 else "unclear"))
+    a = out["answers"]
+    lines += ["", f"Of {a['total']:,} answers, {a['unreadable']} couldn't be read and {a['cut_off']} were cut off."]
     main = out["effect_of_hearing_colleagues_diverse_models"]
     lines += ["", f"This sample would usually only reveal an effect of {main['detectable']:.3f} or bigger. To reveal "
                   f"{WORTHWHILE}, you'd need roughly {tasks_needed(main):,} tasks."]

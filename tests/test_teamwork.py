@@ -44,6 +44,8 @@ def test_whole_experiment_and_equal_team_sizes(lab):
     assert out["effect_of_hearing_colleagues_same_model"]["mean"] == 0
     assert out["effect_of_hearing_colleagues_diverse_models"]["mean"] < -0.1
     text = describe(out, "a", list("abcd"))
+    assert out["answers"] == {"total": 3 * 4 * 2 * 4, "unreadable": 0, "cut_off": 0}
+    assert out["versus_regression"]["different models, after debate"]["mean"] < 0
     assert "Hearing from different models" in text and "the regression, for comparison" in text
 
 

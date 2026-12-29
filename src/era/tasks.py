@@ -289,21 +289,25 @@ def resolve_task(task: Task, history: list[EpsObs]) -> Task:
                    reported_on=hits[0].filed, derived=hits[0].derived)
 
 
-def spread_sample(tasks: list[Task], limit: int) -> list[Task]:
-    """`limit` tasks spread evenly over quarters, in a fixed pseudo-random order.
-
-    Taking the first N in date order would put a whole pilot in one quarter. The order is
-    fixed, so raising the limit later extends the earlier sample (and reuses its cache).
-    """
-    if not limit or limit >= len(tasks):
-        return tasks
+def spread_order(tasks: list[Task]) -> list[Task]:
+    """A fixed pseudo-random order that takes one task from each quarter in turn, so stopping
+    anywhere leaves an even spread over time."""
     def h(s: str) -> str:
         return hashlib.sha256(s.encode()).hexdigest()
     by_q: dict[str, list[Task]] = defaultdict(list)
     for t in sorted(tasks, key=lambda t: h(t.task_id)):
         by_q[quarter_of(t.period_end)].append(t)
     ranked = [(i, h(q), t) for q, ts in by_q.items() for i, t in enumerate(ts)]
-    return [t for _, _, t in sorted(ranked, key=lambda r: r[:2])[:limit]]
+    return [t for _, _, t in sorted(ranked, key=lambda r: r[:2])]
+
+
+def spread_sample(tasks: list[Task], limit: int) -> list[Task]:
+    """`limit` tasks spread evenly over quarters.
+
+    Taking the first N in date order would put a whole pilot in one quarter. The order is
+    fixed, so raising the limit later extends the earlier sample (and reuses its cache).
+    """
+    return spread_order(tasks)[:limit] if limit and limit < len(tasks) else tasks
 
 
 def save_tasks(tasks: list[Task], path: Path) -> None:
