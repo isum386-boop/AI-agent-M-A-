@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import statistics
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,7 +79,7 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
         setup_name: str, protocol: str = "independent", rounds: int = 0,
         recall: bool = False, question: str = "last_year",
-        base_rate: bool = False, log=print) -> int:
+        base_rate: bool = False, workers: int = 1, log=print) -> int:
     if any(t.target != "last_year" for t in tasks):
         raise ValueError("These tasks contain I/B/E/S data from WRDS, whose rules ban loading it "
                          "into generative AI tools. Use `era consensus` instead.")
@@ -106,28 +106,42 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
     done = ({json.loads(l)["task_id"] for l in out_path.read_text().splitlines() if l}
             if out_path.exists() else set())
     n = failures = 0
-    with ThreadPoolExecutor(max_workers=len(members)) as pool:
-        for t in tasks:
-            if t.task_id in done:
-                continue
-            context = None if recall else build_context(store, t, histories[t.ticker])
-            try:
-                history = _answer(t, members, context, protocol, rounds, llm, pool, question, base_rate)
-            except BudgetExceeded as e:
-                log(f"Stopping: {e}")
+    waiting = iter([t for t in tasks if t.task_id not in done])
+    running: dict = {}  # future -> task; results are handled here, one at a time
+    stopped = False
+    with (ThreadPoolExecutor(max_workers=workers) as outer,
+          ThreadPoolExecutor(max_workers=workers * len(members)) as pool):
+        while True:
+            while not stopped and len(running) < workers and (t := next(waiting, None)):
+                context = None if recall else build_context(store, t, histories[t.ticker])
+                running[outer.submit(_answer, t, members, context, protocol, rounds, llm, pool,
+                                     question, base_rate)] = t
+            if not running:
                 break
+            future = next(iter(wait(running, return_when=FIRST_COMPLETED).done))
+            t = running.pop(future)
+            try:
+                history = future.result()
+            except BudgetExceeded as e:
+                if not stopped:
+                    log(f"Stopping: {e}")
+                stopped = True
+                continue
             except ValueError:
                 raise
             except Exception as e:  # the API failed even after retries: skip, but don't grind on
+                if stopped:
+                    continue
                 if type(e).__name__ == "AuthenticationError":
                     log("Stopping: the API key was refused. Check it is complete, still active and has "
                         f"credit. ({str(e)[:200]})")
-                    break
+                    stopped = True
+                    continue
                 failures += 1
                 log(f"  {t.task_id}: skipped ({type(e).__name__}: {str(e)[:200]})")
                 if failures == 3:
                     log("Stopping: three failures in a row. Fix the cause and rerun to resume.")
-                    break
+                    stopped = True
                 continue
             failures = 0
             rnds = [summarise(h) for h in history]

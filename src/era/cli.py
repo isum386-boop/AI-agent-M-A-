@@ -141,8 +141,33 @@ def cmd_run(args):
     out_dir = RESULTS_DIR / args.name
     llm = LLMClient(models, args.budget, out_dir / "llm_calls.jsonl")
     n = run(tasks, members, llm, store, histories, out_dir / "predictions.jsonl", args.setup,
-            args.protocol, args.rounds, args.recall, args.question, args.tell_base_rate)
+            args.protocol, args.rounds, args.recall, args.question, args.tell_base_rate, args.workers)
     print(f"{n} tasks done, spent ${llm.spent_usd:.3f}")
+
+
+def cmd_teamwork(args):
+    from .llm import LLMClient
+    from .store import PointInTimeStore
+    from .teamwork import describe, run_all, summarise, teams, total_cost
+    models = _models([args.same, *args.models])
+    if len(args.models) < 2:
+        raise SystemExit("Give at least two --models.")
+    if not args.report_only:
+        store, args.window = PointInTimeStore(), "unseen"
+        tasks = _pick_tasks(args, models, [args.same, *args.models], store)
+        histories, team = _histories({t.ticker for t in tasks}), teams(args.same, args.models)
+        cost = total_cost(tasks, team, args.rounds, models, store, histories)
+        print(f"Comparing {len(args.models)} copies of {args.same} with {', '.join(args.models)}")
+        print(f"Roughly ${cost:.2f} in total, less anything already done; budget ${args.budget:.2f}\n")
+        if args.dry_run:
+            return
+        _need_keys(models, [args.same, *args.models])
+        llm = LLMClient(models, args.budget, RESULTS_DIR / f"{args.name}.log.jsonl")
+        run_all(tasks, team, args.rounds, llm, store, histories, RESULTS_DIR, args.name, args.workers)
+        print(f"Spent ${llm.spent_usd:.2f}\n")
+    out = summarise(RESULTS_DIR, args.name, _regression())
+    (RESULTS_DIR / f"{args.name}.json").write_text(json.dumps(out, indent=2) + "\n")
+    print(describe(out, args.same, args.models))
 
 
 def cmd_score(args):
@@ -375,16 +400,17 @@ def cmd_pairs(args):
             d.mkdir(parents=True, exist_ok=True)
             llm.log_path = d / "llm_calls.jsonl"
             run(tasks, [(a, 0), (b, 0)], llm, store, hist, d / "predictions.jsonl",
-                f"pair:{a}+{b}", "debate", args.rounds)
+                f"pair:{a}+{b}", "debate", args.rounds, workers=args.workers)
         print(f"Spent ${llm.spent_usd:.3f}")
     report = pair_report({k: _load_rows(d) for k, d in dirs.items()}, models)
     print(json.dumps(report, indent=2))
     (RESULTS_DIR / f"{args.prefix}-report.json").write_text(json.dumps(report, indent=2))
 
 
-def _add_task_options(p, budget: float) -> None:
+def _add_task_options(p, budget: float, limit: int = 0) -> None:
     p.add_argument("--tasks", default=str(DATA_DIR / "tasks.jsonl"))
-    p.add_argument("--limit", type=int, default=0, help="sample this many tasks, spread over quarters")
+    p.add_argument("--limit", type=int, default=limit, help="sample this many tasks, spread over quarters (0 = all)")
+    p.add_argument("--workers", type=int, default=4, help="how many tasks to work on at once")
     p.add_argument("--window", choices=["all", "unseen"], default="all",
                    help="unseen: only quarters after every model's training data ends")
     p.add_argument("--budget", type=float, default=budget, help="USD cap")
@@ -442,6 +468,15 @@ def main(argv=None):
     r.add_argument("--name", required=True)
     _add_task_options(r, 2.0)
     r.set_defaults(fn=cmd_run)
+
+    tw = sub.add_parser("teamwork", help="does working together help, and more so for different models?")
+    tw.add_argument("--same", default="gpt_oss", help="the model to use several copies of")
+    tw.add_argument("--models", nargs="+", default=["gpt_oss", "llama4", "deepseek_v31", "qwen3"])
+    tw.add_argument("--rounds", type=int, default=1)
+    tw.add_argument("--name", default="teamwork")
+    tw.add_argument("--report-only", action="store_true", help="skip running; just show the results so far")
+    _add_task_options(tw, 4.0, limit=40)
+    tw.set_defaults(fn=cmd_teamwork)
 
     ln = sub.add_parser("link", help="does the AI know anything the regression doesn't? (no API calls)")
     ln.add_argument("name", help="the run's --name")

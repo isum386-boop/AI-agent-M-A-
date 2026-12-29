@@ -75,6 +75,50 @@ lab = "DeepSeek"
 temperature = 1.0
 extra_body = { provider = { only = ["deepinfra/fp8"], allow_fallbacks = false } }
 
+# ---- Teamwork line-up: gpt_oss plus these three (`era teamwork`) ----
+# All released between April and August 2025, so age can't explain a difference, and all
+# open-weight, so they are cheap and US-hosted. Training ended by June 2025, which leaves
+# about 250 quarters none of them can have seen. Cutoffs are as listed by OpenRouter.
+
+[models.llama4]
+litellm_id = "openrouter/meta-llama/llama-4-maverick"
+training_cutoff = "2024-08-31"
+released = "2025-04-05"
+input_per_mtok = 0.35
+output_per_mtok = 1.0
+origin = "US"
+weights = "open"
+lab = "Meta"
+[models.llama4.params]
+temperature = 1.0
+extra_body = { provider = { only = ["parasail/fp8"] } }
+
+[models.deepseek_v31]
+litellm_id = "openrouter/deepseek/deepseek-chat-v3.1"
+training_cutoff = "2025-03-31"
+released = "2025-08-21"
+input_per_mtok = 0.25
+output_per_mtok = 0.95
+origin = "CN"
+weights = "open"
+lab = "DeepSeek"
+[models.deepseek_v31.params]
+temperature = 1.0
+extra_body = { provider = { only = ["deepinfra/fp4"] } }
+
+[models.qwen3]
+litellm_id = "openrouter/qwen/qwen3-235b-a22b-2507"
+training_cutoff = "2025-06-30"
+released = "2025-07-21"
+input_per_mtok = 0.14   # the dearer of the two hosts below
+output_per_mtok = 0.80
+origin = "CN"
+weights = "open"
+lab = "Alibaba"
+[models.qwen3.params]
+temperature = 1.0
+extra_body = { provider = { only = ["deepinfra/fp8", "parasail/fp8"], order = ["deepinfra/fp8", "parasail/fp8"] } }
+
 # ---- Optional extras (not in the main line-up) ----
 # Adding one makes the grid unbalanced and adds a same-lab pair; `era design` shows the effect.
 

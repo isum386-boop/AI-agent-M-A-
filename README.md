@@ -311,25 +311,32 @@ era run --setup A --limit 5 --name practice && era score results/practice
 era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --window unseen --name diverse --dry-run
 ```
 
-### The main experiment
-Roughly $75 for all four runs on the 57 unseen tasks, or $25 with `--limit 20`. Run each with
-`--dry-run` first: it prints an estimate and calls nothing.
+### The teamwork experiment
+One command runs all four arms of the design above on the same tasks and explains the result:
+
 ```bash
-era run --setup B --models claude --protocol debate --window unseen --name same --budget 30
+uv run era teamwork --dry-run
 ```
 ```bash
-era run --setup B --models claude --protocol reflect --window unseen --name same-reflect --budget 30
+uv run era teamwork
 ```
-```bash
-era run --setup C --models claude gpt_oss qwen_max deepseek --protocol debate --window unseen --name diverse --budget 20
-```
-```bash
-era run --setup C --models claude gpt_oss qwen_max deepseek --protocol reflect --window unseen --name diverse-reflect --budget 20
-```
-```bash
-era compare --same results/same --diverse results/diverse --same-reflect results/same-reflect --diverse-reflect results/diverse-reflect
-```
-For a pilot, add `--limit 20` to all four. Raising the limit later (same names) keeps those tasks.
+
+It compares four copies of gpt-oss with four different models, so both teams are the same size:
+
+| | Lab | Released | Training ends |
+|---|---|---|---|
+| gpt-oss-120b | OpenAI (US) | Aug 2025 | Jun 2024 |
+| Llama 4 Maverick | Meta (US) | Apr 2025 | Aug 2024 |
+| DeepSeek V3.1 | DeepSeek (China) | Aug 2025 | Mar 2025 |
+| Qwen3 235B | Alibaba (China) | Jul 2025 | Jun 2025 |
+
+They were released within five months of each other, are all open-weight and US-hosted, and leave
+about 250 quarters none of them can have seen. The default is a 40-task pilot (about $2.60). Its
+job is to check everything works and to show how many tasks a real answer needs. `--limit 100
+--budget 8` extends it and keeps the first 40; `--limit 0` uses every task (about $16).
+
+The newer balanced line-up in the table above (Claude, gpt-oss, Qwen-Max, DeepSeek V4) can be used
+with `--models claude gpt_oss qwen_max deepseek`, but leaves only 57 unseen quarters.
 
 ### Live forecasts
 Lock forecasts before companies report, and nobody can say the model remembered the answer.
@@ -381,6 +388,7 @@ src/era/tasks.py       EPS history, stock splits, Q4, labels, sampling
 src/era/llm.py         one interface to every model: cache, retries, log, budget
 src/era/agents.py      prompts and reading the answers
 src/era/experiment.py  who answers x how they work together
+src/era/teamwork.py    the whole teamwork experiment behind one command
 src/era/features.py    the seven predictors, from filings made before the forecast date
 src/era/regression.py  the no-AI benchmark: walk-forward logistic regression
 src/era/consensus.py   the beat-the-analysts target, run on your own computer
