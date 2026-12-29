@@ -99,6 +99,14 @@ def _after_recalibration(tasks: list[Task], ps: list[float], regression: dict[st
             "corrected_minus_past_rate": gap("AI, corrected", "past beat rate only")}
 
 
+def information_added(tasks: list[Task], regression: list[float], ai: list[float]) -> dict:
+    """Between two tasks the regression rates equally, how much likelier is success for the one
+    the AI rates one standard deviation higher? In percentage points."""
+    joint = effects(tasks, {t.task_id: {"regression": _log_odds(a), "ai": _log_odds(b)}
+                            for t, a, b in zip(tasks, regression, ai)}, 0.01, BOTH)
+    return {k: joint[1][k] for k in ("points", "ci95")}
+
+
 def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
          models: dict[str, ModelSpec]) -> dict:
     by_firm: dict[str, list[Task]] = defaultdict(list)
@@ -131,9 +139,7 @@ def link(rows: list[dict], tasks: list[Task], regression: dict[str, float],
 
     def versus(name: str) -> dict:
         return mean_ci([(a - y) ** 2 - (b - y) ** 2 for a, b, y in zip(ps[name], ps["regression"], ys)], clusters)
-    joint = effects(chosen, {t.task_id: {"regression": _log_odds(a), "ai": _log_odds(b)}
-                             for t, a, b in zip(chosen, ps["regression"], ps["AI"])}, 0.01, BOTH)
-    adds = {k: joint[1][k] for k in ("points", "ci95")}
+    adds = information_added(chosen, ps["regression"], ps["AI"])
     verdict = ("the AI adds information the regression misses" if adds["ci95"][0] > 0
                else "a higher AI forecast means a LOWER chance, given the regression" if adds["ci95"][1] < 0
                else "no clear sign that the AI adds anything")

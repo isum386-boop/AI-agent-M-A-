@@ -145,21 +145,51 @@ def parse_probability(text: str) -> tuple[float | None, str]:
     return d["probability_up"], str(d.get("rationale", ""))
 
 
+VIEWS = ("everything", "numbers", "words")
+_NUMBER = re.compile(r"[$€£]?\(?[$€£]?\d[\d,.]*\)?(?:\s?%)?")
+
+
+def words_only(text: str) -> str:
+    """The prose with every digit removed. Table rows go entirely; a figure inside a sentence
+    becomes [number], so "sales rose 12% to $4.1 billion" reads "sales rose [number] to
+    [number] billion": the direction and tone survive, the size does not."""
+    lines = []
+    for line in text.splitlines():
+        figures = len(_NUMBER.findall(line))
+        words = len(re.findall(r"[A-Za-z]{2,}", line))
+        if words < 4 or figures * 3 > words:  # headings and table rows
+            continue
+        lines.append(re.sub(r"\d", "", _NUMBER.sub("[number]", line)))
+    return "\n".join(lines)
+
+
 def build_context(store: PointInTimeStore, task: Task, history: list[EpsObs],
-                  chars_per_doc: int = 15_000) -> str:
-    """EPS history, the latest 10-Q/10-K discussion, and the last two earnings releases."""
+                  chars_per_doc: int = 15_000, view: str = "everything") -> str:
+    """EPS history, the latest 10-Q/10-K discussion, and the last two earnings releases.
+
+    view="numbers" keeps only the EPS history. view="words" keeps only the filings, digits
+    removed. Both are strict subsets of what "everything" shows, so any gain is from the rest.
+    """
     known = eps_known_as_of(history, task.as_of)[-12:]
     lines = ["## Quarterly diluted EPS history (split-adjusted, as on file today)"]
     lines += [f"- quarter ending {o.period_end}: {o.eps:.2f}"
               + (" (derived: full year minus nine months)" if o.derived else "") for o in known]
+    if view == "numbers":
+        return "\n".join([*lines, "\nNo filings are provided. Judge from these figures alone."])
+    if view == "words":
+        lines = ["The filings below have had all their figures and tables removed. Judge from the words."]
     releases = store.documents(task.ticker, task.as_of, {"8-K-earnings"}, 2)
     docs = releases + store.documents(task.ticker, task.as_of, {"10-Q", "10-K"}, 1)
     if releases:  # short pre-announcements only matter if they are newer than the results
         docs += [d for d in store.documents(task.ticker, task.as_of, {"8-K-update"}, 2)
                  if d.available_at > releases[0].available_at]
     for d in sorted(docs, key=lambda d: d.available_at, reverse=True):
-        lines.append(f"\n## {d.kind} filed {d.available_at:%Y-%m-%d}")
-        lines.append(d.text()[:chars_per_doc])
+        text = d.text()[:chars_per_doc]
+        if view == "words":
+            title = "Quarterly or annual report" if d.kind.startswith("10") else "Press release"
+            lines += [f"\n## {title}", words_only(text)]
+        else:
+            lines += [f"\n## {d.kind} filed {d.available_at:%Y-%m-%d}", text]
     return "\n".join(lines)
 
 
@@ -168,7 +198,7 @@ class AnalystAgent:
         self.model_key = model_key
 
     def base_messages(self, context: str | None, task: Task, question: str = "last_year",
-                      base_rate: bool = False) -> list[dict]:
+                      base_rate: bool = False, view: str = "everything") -> list[dict]:
         """`context=None` asks the closed-book recall question."""
         fields = dict(as_of=task.as_of, ticker=task.ticker, period_end=task.period_end)
         if context is None:
@@ -180,7 +210,8 @@ class AnalystAgent:
             return [{"role": "system", "content": system},
                     {"role": "user", "content": context}]
         prior = task.known_prior_eps if task.known_prior_eps is not None else task.prior_year_eps
-        return [{"role": "system", "content": SYSTEM.format(**fields, prior_eps=f"{prior:.2f}")},
+        shown = "figure withheld" if view == "words" else f"{prior:.2f}"
+        return [{"role": "system", "content": SYSTEM.format(**fields, prior_eps=shown)},
                 {"role": "user", "content": context}]
 
     def ask(self, llm: LLMClient, messages: list[dict], sample_idx: int = 0) -> Prediction:

@@ -170,6 +170,34 @@ def cmd_teamwork(args):
     print(describe(out, args.same, args.models))
 
 
+def cmd_reading(args):
+    from .experiment import make_setup
+    from .llm import LLMClient
+    from .reading import describe, run_all, summarise, total_cost
+    from .store import PointInTimeStore
+    from .tasks import load_tasks
+    tough = DATA_DIR / "regression_tough.json"
+    if not tough.exists():
+        raise SystemExit("Run `uv run era model` first, so there is a regression to compare with.")
+    models = _models([args.model])
+    if not args.report_only:
+        store, args.window = PointInTimeStore(), "unseen"
+        tasks = _pick_tasks(args, models, [args.model], store)
+        histories, members = _histories({t.ticker for t in tasks}), make_setup("B", [args.model], args.samples)
+        print(f"{args.model} answers {args.samples} times for each of three versions: numbers, words, everything")
+        print(f"Roughly ${total_cost(tasks, members, models, store, histories):.2f} in total, less anything "
+              f"already done; budget ${args.budget:.2f}\n")
+        if args.dry_run:
+            return
+        _need_keys(models, [args.model])
+        llm = LLMClient(models, args.budget, RESULTS_DIR / f"{args.name}.log.jsonl")
+        run_all(tasks, members, llm, store, histories, RESULTS_DIR, args.name, args.workers)
+        print(f"Spent ${llm.spent_usd:.2f}\n")
+    out = summarise(RESULTS_DIR, args.name, load_tasks(Path(args.tasks)), json.loads(tough.read_text()))
+    (RESULTS_DIR / f"{args.name}.json").write_text(json.dumps(out, indent=2) + "\n")
+    print(describe(out))
+
+
 def cmd_score(args):
     from .scoring import score
     from .tasks import load_tasks
@@ -487,6 +515,14 @@ def main(argv=None):
     tw.add_argument("--report-only", action="store_true", help="skip running; just show the results so far")
     _add_task_options(tw, 4.0, limit=40)
     tw.set_defaults(fn=cmd_teamwork)
+
+    rd = sub.add_parser("reading", help="is the AI reading the filings, or just doing arithmetic?")
+    rd.add_argument("--model", default="gpt_oss")
+    rd.add_argument("--samples", type=int, default=2, help="answers to average per version")
+    rd.add_argument("--name", default="reading")
+    rd.add_argument("--report-only", action="store_true", help="skip running; just show the results so far")
+    _add_task_options(rd, 4.0)
+    rd.set_defaults(fn=cmd_reading)
 
     ln = sub.add_parser("link", help="does the AI know anything the regression doesn't? (no API calls)")
     ln.add_argument("name", help="the run's --name")

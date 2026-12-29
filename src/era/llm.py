@@ -131,7 +131,14 @@ class LLMClient:
         resp = LLMResponse(text, model_key, spec.litellm_id, tin, tout, cost,
                            time.monotonic() - t0, cached=False, finish_reason=finish, host=host)
         if text and finish != "length":  # a cut-off answer must not be replayed from cache
-            cache_file.write_text(json.dumps(asdict(resp)))
+            # Write under a temporary name first: another thread asking the same thing must
+            # never read a half-written answer.
+            part = cache_file.with_name(f"{key}.{threading.get_ident()}.part")
+            part.write_text(json.dumps(asdict(resp)))
+            try:
+                os.replace(part, cache_file)
+            except PermissionError:  # Windows: someone is reading the same answer right now
+                part.unlink(missing_ok=True)
         self._log(resp, spec, messages, sample_idx)
         return resp
 

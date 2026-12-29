@@ -23,7 +23,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .agents import (BASE_RATE, DEBATE_ROUND, REFLECT_ROUND, AnalystAgent, Prediction, build_context,
+from .agents import (BASE_RATE, VIEWS, DEBATE_ROUND, REFLECT_ROUND, AnalystAgent, Prediction, build_context,
                      format_peers, prompt_hash)
 from .config import ModelSpec
 from .llm import BudgetExceeded, LLMClient
@@ -55,9 +55,11 @@ def summarise(preds: list[Prediction]) -> dict:
 
 def estimate_cost(tasks: list[Task], members: list[tuple[str, int]], rounds: int,
                   models: dict[str, ModelSpec], store: PointInTimeStore,
-                  histories: dict[str, list[EpsObs]], recall: bool = False) -> float:
+                  histories: dict[str, list[EpsObs]], recall: bool = False,
+                  view: str = "everything") -> float:
     """Rough USD cost before anything is cached (about 3.5 characters per token)."""
-    chars = [600 if recall else 1_000 + len(build_context(store, t, histories[t.ticker])) for t in tasks]
+    chars = [600 if recall else 1_000 + len(build_context(store, t, histories[t.ticker], view=view))
+             for t in tasks]
     return sum((c / 3.5 * models[m].input_per_mtok + EXPECTED_OUTPUT_TOKENS * models[m].output_per_mtok)
                / 1e6 * (rounds + 1) for c in chars for m, _ in members)
 
@@ -79,7 +81,7 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         store: PointInTimeStore, histories: dict[str, list[EpsObs]], out_path: Path,
         setup_name: str, protocol: str = "independent", rounds: int = 0,
         recall: bool = False, question: str = "last_year",
-        base_rate: bool = False, workers: int = 1, log=print) -> int:
+        base_rate: bool = False, workers: int = 1, view: str = "everything", log=print) -> int:
     if any(t.target != "last_year" for t in tasks):
         raise ValueError("These tasks contain I/B/E/S data from WRDS, whose rules ban loading it "
                          "into generative AI tools. Use `era consensus` instead.")
@@ -89,6 +91,10 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         raise ValueError(f"Unknown question {question}")
     if recall and question == "analysts":
         raise ValueError("--recall only works with the last_year question")
+    if view not in VIEWS:
+        raise ValueError(f"Unknown view {view}")
+    if view != "everything" and (recall or question != "last_year"):
+        raise ValueError("Showing only words or numbers works with the last_year question")
     if base_rate and question != "analysts":
         raise ValueError("--tell-base-rate only works with --question analysts")
     if protocol == "independent":
@@ -99,7 +105,8 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
         raise ValueError("Debate needs at least two members (use setup B or C)")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    _check_config(out_path, ({"base_rate": BASE_RATE} if base_rate else {}) | {
+    _check_config(out_path, ({"base_rate": BASE_RATE} if base_rate else {})
+                  | ({"view": view} if view != "everything" else {}) | {
         "setup": setup_name, "protocol": protocol, "rounds": rounds, "recall": recall, "question": question,
         "members": [list(m) for m in members], "prompts": prompt_hash(),
         "models": {m: [llm.models[m].litellm_id, llm.models[m].params] for m, _ in members}})
@@ -113,9 +120,9 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
           ThreadPoolExecutor(max_workers=workers * len(members)) as pool):
         while True:
             while not stopped and len(running) < workers and (t := next(waiting, None)):
-                context = None if recall else build_context(store, t, histories[t.ticker])
+                context = None if recall else build_context(store, t, histories[t.ticker], view=view)
                 running[outer.submit(_answer, t, members, context, protocol, rounds, llm, pool,
-                                     question, base_rate)] = t
+                                     question, base_rate, view)] = t
             if not running:
                 break
             future = next(iter(wait(running, return_when=FIRST_COMPLETED).done))
@@ -150,7 +157,7 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
             known = question == "last_year"
             row = {"task_id": t.task_id, "setup": setup_name, "protocol": protocol,
                    "context": "recall" if recall else "documents", "question": question,
-                   "ticker": t.ticker, "quarter": quarter_of(t.period_end),
+                   "view": view, "ticker": t.ticker, "quarter": quarter_of(t.period_end),
                    "as_of": t.as_of.isoformat(), "period_end": t.period_end.isoformat(),
                    "reported_on": t.reported_on.isoformat() if t.reported_on else None,
                    "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -167,10 +174,10 @@ def run(tasks: list[Task], members: list[tuple[str, int]], llm: LLMClient,
 
 
 def _answer(t: Task, members, context, protocol: str, rounds: int, llm: LLMClient,
-            pool: ThreadPoolExecutor, question: str, base_rate: bool) -> list[list[Prediction]]:
+            pool: ThreadPoolExecutor, question: str, base_rate: bool, view: str) -> list[list[Prediction]]:
     """Every round's predictions, round 0 first."""
     agents = [AnalystAgent(m) for m, _ in members]
-    convs = [a.base_messages(context, t, question, base_rate) for a in agents]
+    convs = [a.base_messages(context, t, question, base_rate, view) for a in agents]
 
     def ask_all() -> list[Prediction]:
         return list(pool.map(lambda i: agents[i].ask(llm, convs[i], members[i][1]), range(len(members))))
