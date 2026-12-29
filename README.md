@@ -10,8 +10,14 @@ Four LLMs read a company's SEC filings and forecast whether next quarter's earni
 3. **Do models from different labs share blind spots** (US vs Chinese, open vs closed weights)?
 4. **Is any skill real**, or is the model remembering results it saw in training?
 
-**Status:** three results below: two regressions, and a first AI model compared with them. The
-multi-model debate is built and tested but hasn't been run with real models yet.
+## Short answers
+
+| Question | Answer so far |
+|---|---|
+| Does working together help? | **No clear benefit.** Debate was no better than simply taking a second look (240 tasks) |
+| Does it help more when the models are different? | **No clear sign of it** |
+| Can AI beat a simple regression? | **It depends on the question.** At "beat last year", four models after debate were slightly better, by a margin that only just counts. At "beat analysts", one model was clearly worse |
+| Do US and Chinese models share blind spots? | Not analysed yet |
 
 ## First result: a simple regression is hard to beat
 
@@ -258,6 +264,34 @@ uv run era link ai-analysts
 
 Use `--question last_year` for the other target. Several models can answer together with `--setup C`.
 
+## Fourth result: teamwork made no clear difference
+
+Four copies of gpt-oss, and four different models (gpt-oss, Llama 4, DeepSeek V3.1, Qwen3), forecast
+whether EPS would beat last year on **240 quarterly results none of them can have seen**.
+
+| Brier score (lower is better) | Alone | Second look | Debate |
+|---|---|---|---|
+| Four copies of gpt-oss | 0.168 | 0.163 | **0.162** |
+| Four different models | 0.176 | 0.168 | 0.164 |
+| The regression, for comparison | 0.193 | | |
+
+| Effect (negative = better) | Size | 95% interval |
+|---|---|---|
+| Hearing from different models (**main question**) | −0.004 | −0.017 to 0.011 |
+| Hearing from copies of itself | −0.001 | −0.015 to 0.013 |
+| Extra benefit from being different (second question) | −0.003 | −0.018 to 0.013 |
+| Mixing models without any discussion | +0.008 | −0.017 to 0.033 |
+
+- **By the rule fixed beforehand, the answer to both questions is no.** Neither interval is wholly
+  below zero.
+- **That isn't proof of no effect.** The sample would usually only reveal an effect of 0.019 or
+  more, so a small benefit could be hiding. A large one is unlikely.
+- **The pilot flattered debate.** On the first 40 tasks the benefit looked nearly three times as big
+  (0.010).
+- **An unplanned finding, to treat with care:** four different models after debate beat the
+  regression by 0.029 (0.000 to 0.057). The interval only just excludes zero, the comparison
+  wasn't part of the plan, and all the data comes from seven quarters.
+
 ## The scores to beat
 
 Brier score, lower is better. The right-hand column is the fair fight: quarters that ended after
@@ -334,10 +368,11 @@ They were released within five months of each other, are all open-weight and US-
 about 250 quarters none of them can have seen. The default is a 40-task pilot; `--limit 0` uses
 every task and keeps the pilot's. It costs about $0.04 a task.
 
-**Pilot (40 tasks): nothing settled.** Debate among different models scored best (Brier 0.145,
-against 0.155 for a second look), but every effect's interval includes zero.
+The pilot settled nothing: debate among different models scored best (Brier 0.145, against 0.155
+for a second look), but every effect's interval included zero. The full run is the fourth result
+above.
 
-**Plan for the full run, fixed after the pilot and before the full run:**
+**Plan for the full run, [fixed after the pilot and before the full run](https://github.com/isum386-boop/AI-agent-M-A-/commit/7a589b9):**
 - Use every available task, once, with no change to the models, prompts or number of rounds. The
   pilot's 40 tasks are included.
 - Main question: does debate among different models beat a second look? Yes only if the whole 95%
