@@ -26,6 +26,7 @@ class ModelSpec:
     lab: str = ""       # who trained it, e.g. "Anthropic"
     released: date | None = None
     max_tokens: int = 8000   # includes hidden reasoning, so keep it generous
+    typical_output: int = 2500  # tokens per answer, hidden reasoning included; for cost estimates
     params: dict = field(default_factory=dict)  # sent as-is, e.g. temperature, extra_body
 
     @property
@@ -61,6 +62,7 @@ def load_models(path: Path | None = None) -> dict[str, ModelSpec]:
             lab=m.get("lab", ""),
             released=date.fromisoformat(m["released"]) if m.get("released") else None,
             max_tokens=int(m.get("max_tokens", 8000)),
+            typical_output=int(m.get("typical_output", 2500)),
             params=m.get("params", {}),
         )
     return out

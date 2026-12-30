@@ -174,6 +174,14 @@ def test_main_lineup_settings():
         assert hosts and hosts <= {"deepinfra", "crusoe", "coreweave"}
 
 
+def test_openai_pair_differs_only_in_size():
+    m = load_models()
+    a, b = m["gpt41"], m["gpt41_mini"]
+    assert (a.training_cutoff, a.released, a.lab, a.params) == (b.training_cutoff, b.released, b.lab, b.params)
+    assert a.input_per_mtok > b.input_per_mtok > 0
+    assert a.clean_after == m["gpt_oss"].clean_after  # the same unseen quarters
+
+
 def test_exposure():
     m = load_models()
     row = {"period_end": "2026-06-30", "reported_on": "2026-08-01"}

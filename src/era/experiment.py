@@ -30,8 +30,6 @@ from .llm import BudgetExceeded, LLMClient
 from .store import PointInTimeStore
 from .tasks import EpsObs, Task, quarter_of
 
-EXPECTED_OUTPUT_TOKENS = 2_500  # reasoning included; only used for the cost estimate
-
 
 def make_setup(kind: str, models: list[str], samples: int = 3) -> list[tuple[str, int]]:
     kind = kind.upper()
@@ -60,7 +58,7 @@ def estimate_cost(tasks: list[Task], members: list[tuple[str, int]], rounds: int
     """Rough USD cost before anything is cached (about 3.5 characters per token)."""
     chars = [600 if recall else 1_000 + len(build_context(store, t, histories[t.ticker], view=view))
              for t in tasks]
-    return sum((c / 3.5 * models[m].input_per_mtok + EXPECTED_OUTPUT_TOKENS * models[m].output_per_mtok)
+    return sum((c / 3.5 * models[m].input_per_mtok + models[m].typical_output * models[m].output_per_mtok)
                / 1e6 * (rounds + 1) for c in chars for m, _ in members)
 
 

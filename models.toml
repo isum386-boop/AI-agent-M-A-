@@ -119,6 +119,36 @@ lab = "Alibaba"
 temperature = 1.0
 extra_body = { provider = { only = ["deepinfra/fp8", "parasail/fp8"], order = ["deepinfra/fp8", "parasail/fp8"] } }
 
+# ---- A stronger second opinion, bought directly from OpenAI (needs OPENAI_API_KEY) ----
+# Same lab, same release day, same training cutoff, different size. OpenAI switches gpt-4.1 off
+# on 14 January 2027. The cutoff is given as 1 June 2024; the end of the month is the safe side.
+
+[models.gpt41]
+litellm_id = "openai/gpt-4.1-2025-04-14"
+training_cutoff = "2024-06-30"
+released = "2025-04-14"
+input_per_mtok = 2.0
+output_per_mtok = 8.0
+typical_output = 400   # it doesn't reason before answering
+origin = "US"
+weights = "closed"
+lab = "OpenAI"
+[models.gpt41.params]
+temperature = 1.0
+
+[models.gpt41_mini]
+litellm_id = "openai/gpt-4.1-mini-2025-04-14"
+training_cutoff = "2024-06-30"
+released = "2025-04-14"
+input_per_mtok = 0.4
+output_per_mtok = 1.6
+typical_output = 400
+origin = "US"
+weights = "closed"
+lab = "OpenAI"
+[models.gpt41_mini.params]
+temperature = 1.0
+
 # ---- Optional extras (not in the main line-up) ----
 # Adding one makes the grid unbalanced and adds a same-lab pair; `era design` shows the effect.
 

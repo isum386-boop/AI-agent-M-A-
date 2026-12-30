@@ -173,6 +173,17 @@ only, the **words** of the filings with every digit and table removed, and **eve
 - Second question: do the filings make the forecasts better? Yes if "everything" beats "numbers", with
   the whole interval below zero.
 
+### Next: does a stronger model change the answers?
+Results 3 and 5 rest on open-weight models. GPT-4.1 is a larger commercial model whose training ended
+in June 2024, so it leaves the same unseen results as gpt-oss.
+
+**The plan, fixed before running it.** The same tests and rules as before, once each, one answer per firm:
+- **Beating analysts, with GPT-4.1.** Yes only if, holding the regression's forecast fixed, a higher AI
+  forecast means a higher chance of a beat, with the whole 95% interval above zero.
+- **Reading or arithmetic, with GPT-4.1.** The same two questions as for gpt-oss.
+- **GPT-4.1 mini on beating analysts**, only to see whether the bigger model does better. No claim will
+  rest on it.
+
 ## Keeping it honest
 
 | Risk | What the code does |
