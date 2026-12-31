@@ -335,5 +335,1595 @@
       "eps_momentum": -0.0002,
       "sales_growth": -0.0001
     }
+  },
+  "3_ai-analysts-2": {
+    "tasks": 415,
+    "quarters": 10,
+    "left_out_may_have_seen": 0,
+    "left_out_no_match": 11,
+    "share_yes": 0.834,
+    "average_forecast": {
+      "regression": 0.802,
+      "AI": 0.568,
+      "average of the two": 0.685
+    },
+    "ranking": {
+      "regression": 0.71,
+      "AI": 0.6,
+      "average of the two": 0.701
+    },
+    "scores": {
+      "regression": {
+        "n": 415,
+        "brier": 0.1266,
+        "log_loss": 0.4134,
+        "accuracy": 0.829
+      },
+      "AI": {
+        "n": 415,
+        "brier": 0.2118,
+        "log_loss": 0.6143,
+        "accuracy": 0.689
+      },
+      "average of the two": {
+        "n": 415,
+        "brier": 0.1504,
+        "log_loss": 0.4807,
+        "accuracy": 0.839
+      }
+    },
+    "ai_minus_regression": {
+      "mean": 0.0853,
+      "n": 415,
+      "ci95": [
+        0.0528,
+        0.1177
+      ],
+      "detectable": 0.0445,
+      "firms": 48,
+      "quarters": 10
+    },
+    "average_minus_regression": {
+      "mean": 0.0238,
+      "n": 415,
+      "ci95": [
+        0.0103,
+        0.0373
+      ],
+      "detectable": 0.0185,
+      "firms": 48,
+      "quarters": 10
+    },
+    "does_ai_add_anything": {
+      "points": 3.3,
+      "ci95": [
+        -0.8,
+        7.4
+      ]
+    },
+    "verdict": "no clear sign that the AI adds anything",
+    "after_recalibration": {
+      "tasks": 318,
+      "scores": {
+        "regression": {
+          "n": 318,
+          "brier": 0.1278,
+          "log_loss": 0.4182,
+          "accuracy": 0.833
+        },
+        "AI, corrected": {
+          "n": 318,
+          "brier": 0.1351,
+          "log_loss": 0.4388,
+          "accuracy": 0.836
+        },
+        "past beat rate only": {
+          "n": 318,
+          "brier": 0.137,
+          "log_loss": 0.4463,
+          "accuracy": 0.836
+        },
+        "AI, as it came": {
+          "n": 318,
+          "brier": 0.2091,
+          "log_loss": 0.6086,
+          "accuracy": 0.704
+        }
+      },
+      "corrected_minus_regression": {
+        "mean": 0.0073,
+        "n": 318,
+        "ci95": [
+          -0.0172,
+          0.0318
+        ],
+        "detectable": 0.0329,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "corrected_minus_past_rate": {
+        "mean": -0.0019,
+        "n": 318,
+        "ci95": [
+          -0.0081,
+          0.0043
+        ],
+        "detectable": 0.0083,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      }
+    }
+  },
+  "3_ai-told": {
+    "tasks": 415,
+    "quarters": 10,
+    "left_out_may_have_seen": 0,
+    "left_out_no_match": 11,
+    "share_yes": 0.834,
+    "average_forecast": {
+      "regression": 0.802,
+      "AI": 0.633,
+      "average of the two": 0.718
+    },
+    "ranking": {
+      "regression": 0.71,
+      "AI": 0.592,
+      "average of the two": 0.701
+    },
+    "scores": {
+      "regression": {
+        "n": 415,
+        "brier": 0.1266,
+        "log_loss": 0.4134,
+        "accuracy": 0.829
+      },
+      "AI": {
+        "n": 415,
+        "brier": 0.1876,
+        "log_loss": 0.5609,
+        "accuracy": 0.742
+      },
+      "average of the two": {
+        "n": 415,
+        "brier": 0.1434,
+        "log_loss": 0.4608,
+        "accuracy": 0.831
+      }
+    },
+    "ai_minus_regression": {
+      "mean": 0.061,
+      "n": 415,
+      "ci95": [
+        0.0338,
+        0.0881
+      ],
+      "detectable": 0.0372,
+      "firms": 48,
+      "quarters": 10
+    },
+    "average_minus_regression": {
+      "mean": 0.0168,
+      "n": 415,
+      "ci95": [
+        0.0055,
+        0.0281
+      ],
+      "detectable": 0.0155,
+      "firms": 48,
+      "quarters": 10
+    },
+    "does_ai_add_anything": {
+      "points": 2.6,
+      "ci95": [
+        -1.1,
+        6.3
+      ]
+    },
+    "verdict": "no clear sign that the AI adds anything",
+    "after_recalibration": {
+      "tasks": 318,
+      "scores": {
+        "regression": {
+          "n": 318,
+          "brier": 0.1278,
+          "log_loss": 0.4182,
+          "accuracy": 0.833
+        },
+        "AI, corrected": {
+          "n": 318,
+          "brier": 0.1367,
+          "log_loss": 0.4438,
+          "accuracy": 0.836
+        },
+        "past beat rate only": {
+          "n": 318,
+          "brier": 0.137,
+          "log_loss": 0.4463,
+          "accuracy": 0.836
+        },
+        "AI, as it came": {
+          "n": 318,
+          "brier": 0.1895,
+          "log_loss": 0.5649,
+          "accuracy": 0.73
+        }
+      },
+      "corrected_minus_regression": {
+        "mean": 0.0089,
+        "n": 318,
+        "ci95": [
+          -0.0137,
+          0.0315
+        ],
+        "detectable": 0.0304,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "corrected_minus_past_rate": {
+        "mean": -0.0003,
+        "n": 318,
+        "ci95": [
+          -0.0055,
+          0.0049
+        ],
+        "detectable": 0.007,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      }
+    }
+  },
+  "4_teamwork": {
+    "n_tasks": 240,
+    "brier": {
+      "same_alone": 0.1679,
+      "same_together": 0.1615,
+      "diverse_alone": 0.1759,
+      "diverse_together": 0.1642,
+      "same_reflect": 0.1625,
+      "diverse_reflect": 0.1676
+    },
+    "effect_of_working_together_same_model": {
+      "mean": -0.0063,
+      "n": 240,
+      "ci95": [
+        -0.0134,
+        0.0007
+      ],
+      "detectable": 0.0095,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "effect_of_working_together_diverse_models": {
+      "mean": -0.0118,
+      "n": 240,
+      "ci95": [
+        -0.0225,
+        -0.001
+      ],
+      "detectable": 0.0144,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "effect_of_diversity_alone": {
+      "mean": 0.008,
+      "n": 240,
+      "ci95": [
+        -0.0173,
+        0.0333
+      ],
+      "detectable": 0.034,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "interaction_diversity_x_together": {
+      "mean": -0.0054,
+      "n": 240,
+      "ci95": [
+        -0.0165,
+        0.0057
+      ],
+      "detectable": 0.0149,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "effect_of_hearing_colleagues_same_model": {
+      "mean": -0.0009,
+      "n": 240,
+      "ci95": [
+        -0.0152,
+        0.0133
+      ],
+      "detectable": 0.0191,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "effect_of_hearing_colleagues_diverse_models": {
+      "mean": -0.0035,
+      "n": 240,
+      "ci95": [
+        -0.0174,
+        0.0105
+      ],
+      "detectable": 0.0187,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "interaction_diversity_x_colleagues": {
+      "mean": -0.0025,
+      "n": 240,
+      "ci95": [
+        -0.018,
+        0.013
+      ],
+      "detectable": 0.0208,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "share_up": 0.637,
+    "regression_brier": 0.1928,
+    "versus_regression": {
+      "one team of copies, alone": {
+        "mean": -0.0249,
+        "n": 240,
+        "ci95": [
+          -0.0614,
+          0.0116
+        ],
+        "detectable": 0.0491,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "different models, after debate": {
+        "mean": -0.0286,
+        "n": 240,
+        "ci95": [
+          -0.0571,
+          -0.0002
+        ],
+        "detectable": 0.0382,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      }
+    },
+    "answers": {
+      "total": 7680,
+      "unreadable": 0,
+      "cut_off": 0
+    },
+    "each_model_alone": {
+      "gpt_oss": {
+        "n": 240,
+        "brier": 0.1779,
+        "average_forecast": 0.608
+      },
+      "llama4": {
+        "n": 240,
+        "brier": 0.1999,
+        "average_forecast": 0.634
+      },
+      "deepseek_v31": {
+        "n": 240,
+        "brier": 0.1846,
+        "average_forecast": 0.637
+      },
+      "qwen3": {
+        "n": 240,
+        "brier": 0.2,
+        "average_forecast": 0.671
+      }
+    }
+  },
+  "4_robustness": {
+    "different_models": {
+      "all": {
+        "mean": -0.0035,
+        "n": 240,
+        "ci95": [
+          -0.0174,
+          0.0105
+        ],
+        "detectable": 0.0187,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "by_quarter": [
+        {
+          "quarter": "2025Q2",
+          "n": 6,
+          "mean": -0.0195
+        },
+        {
+          "quarter": "2025Q3",
+          "n": 47,
+          "mean": -0.014
+        },
+        {
+          "quarter": "2025Q4",
+          "n": 46,
+          "mean": 0.0021
+        },
+        {
+          "quarter": "2026Q1",
+          "n": 48,
+          "mean": 0.0039
+        },
+        {
+          "quarter": "2026Q2",
+          "n": 45,
+          "mean": 0.0005
+        },
+        {
+          "quarter": "2026Q3",
+          "n": 46,
+          "mean": -0.0066
+        },
+        {
+          "quarter": "2026Q4",
+          "n": 2,
+          "mean": -0.0269
+        }
+      ],
+      "leaving_out": [
+        {
+          "quarter": "2025Q2",
+          "mean": -0.0031,
+          "n": 234,
+          "ci95": [
+            -0.018,
+            0.0119
+          ],
+          "detectable": 0.0198,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2025Q3",
+          "mean": -0.0009,
+          "n": 193,
+          "ci95": [
+            -0.0185,
+            0.0167
+          ],
+          "detectable": 0.0233,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2025Q4",
+          "mean": -0.0048,
+          "n": 194,
+          "ci95": [
+            -0.0197,
+            0.0101
+          ],
+          "detectable": 0.0198,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q1",
+          "mean": -0.0053,
+          "n": 192,
+          "ci95": [
+            -0.021,
+            0.0104
+          ],
+          "detectable": 0.0208,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q2",
+          "mean": -0.0044,
+          "n": 195,
+          "ci95": [
+            -0.0227,
+            0.0139
+          ],
+          "detectable": 0.0243,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q3",
+          "mean": -0.0027,
+          "n": 194,
+          "ci95": [
+            -0.0171,
+            0.0117
+          ],
+          "detectable": 0.0191,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q4",
+          "mean": -0.0033,
+          "n": 238,
+          "ci95": [
+            -0.018,
+            0.0115
+          ],
+          "detectable": 0.0196,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        }
+      ],
+      "pilot_only": {
+        "mean": -0.0097,
+        "n": 40,
+        "ci95": [
+          -0.036,
+          0.0166
+        ],
+        "detectable": 0.0353,
+        "firms": 28,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "without_pilot": {
+        "mean": -0.0022,
+        "n": 200,
+        "ci95": [
+          -0.021,
+          0.0166
+        ],
+        "detectable": 0.0245,
+        "firms": 48,
+        "quarters": 5,
+        "warning": "only 5 quarters: treat the interval as rough"
+      }
+    },
+    "extra_benefit_of_being_different": {
+      "all": {
+        "mean": -0.0025,
+        "n": 240,
+        "ci95": [
+          -0.018,
+          0.013
+        ],
+        "detectable": 0.0208,
+        "firms": 48,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "by_quarter": [
+        {
+          "quarter": "2025Q2",
+          "n": 6,
+          "mean": -0.0266
+        },
+        {
+          "quarter": "2025Q3",
+          "n": 47,
+          "mean": -0.0012
+        },
+        {
+          "quarter": "2025Q4",
+          "n": 46,
+          "mean": 0.0086
+        },
+        {
+          "quarter": "2026Q1",
+          "n": 48,
+          "mean": 0.0163
+        },
+        {
+          "quarter": "2026Q2",
+          "n": 45,
+          "mean": -0.0137
+        },
+        {
+          "quarter": "2026Q3",
+          "n": 46,
+          "mean": -0.0196
+        },
+        {
+          "quarter": "2026Q4",
+          "n": 2,
+          "mean": -0.0237
+        }
+      ],
+      "leaving_out": [
+        {
+          "quarter": "2025Q2",
+          "mean": -0.0019,
+          "n": 234,
+          "ci95": [
+            -0.0187,
+            0.0149
+          ],
+          "detectable": 0.0223,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2025Q3",
+          "mean": -0.0028,
+          "n": 193,
+          "ci95": [
+            -0.0233,
+            0.0177
+          ],
+          "detectable": 0.0272,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2025Q4",
+          "mean": -0.0052,
+          "n": 194,
+          "ci95": [
+            -0.0241,
+            0.0138
+          ],
+          "detectable": 0.0251,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q1",
+          "mean": -0.0072,
+          "n": 192,
+          "ci95": [
+            -0.0236,
+            0.0092
+          ],
+          "detectable": 0.0217,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q2",
+          "mean": 0.0001,
+          "n": 195,
+          "ci95": [
+            -0.0195,
+            0.0196
+          ],
+          "detectable": 0.0259,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q3",
+          "mean": 0.0015,
+          "n": 194,
+          "ci95": [
+            -0.0138,
+            0.0169
+          ],
+          "detectable": 0.0204,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        },
+        {
+          "quarter": "2026Q4",
+          "mean": -0.0023,
+          "n": 238,
+          "ci95": [
+            -0.0189,
+            0.0143
+          ],
+          "detectable": 0.022,
+          "firms": 48,
+          "quarters": 6,
+          "warning": "only 6 quarters: treat the interval as rough"
+        }
+      ],
+      "pilot_only": {
+        "mean": -0.0167,
+        "n": 40,
+        "ci95": [
+          -0.0393,
+          0.006
+        ],
+        "detectable": 0.0304,
+        "firms": 28,
+        "quarters": 7,
+        "warning": "only 7 quarters: treat the interval as rough"
+      },
+      "without_pilot": {
+        "mean": 0.0003,
+        "n": 200,
+        "ci95": [
+          -0.0181,
+          0.0187
+        ],
+        "detectable": 0.024,
+        "firms": 48,
+        "quarters": 5,
+        "warning": "only 5 quarters: treat the interval as rough"
+      }
+    }
+  },
+  "5_against_regression": {
+    "tasks": 240,
+    "quarters": 7,
+    "left_out_may_have_seen": 0,
+    "left_out_no_match": 0,
+    "share_yes": 0.637,
+    "average_forecast": {
+      "regression": 0.642,
+      "AI": 0.642,
+      "average of the two": 0.642
+    },
+    "ranking": {
+      "regression": 0.761,
+      "AI": 0.82,
+      "average of the two": 0.843
+    },
+    "scores": {
+      "regression": {
+        "n": 240,
+        "brier": 0.1928,
+        "log_loss": 0.5692,
+        "accuracy": 0.704
+      },
+      "AI": {
+        "n": 240,
+        "brier": 0.1642,
+        "log_loss": 0.5056,
+        "accuracy": 0.775
+      },
+      "average of the two": {
+        "n": 240,
+        "brier": 0.1712,
+        "log_loss": 0.5215,
+        "accuracy": 0.787
+      }
+    },
+    "ai_minus_regression": {
+      "mean": -0.0286,
+      "n": 240,
+      "ci95": [
+        -0.0571,
+        -0.0002
+      ],
+      "detectable": 0.0382,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "average_minus_regression": {
+      "mean": -0.0216,
+      "n": 240,
+      "ci95": [
+        -0.0375,
+        -0.0056
+      ],
+      "detectable": 0.0215,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "does_ai_add_anything": {
+      "points": 17.4,
+      "ci95": [
+        8.0,
+        26.8
+      ]
+    },
+    "verdict": "the AI adds information the regression misses",
+    "after_recalibration": {
+      "tasks": 141,
+      "scores": {
+        "regression": {
+          "n": 141,
+          "brier": 0.1844,
+          "log_loss": 0.5507,
+          "accuracy": 0.738
+        },
+        "AI, corrected": {
+          "n": 141,
+          "brier": 0.1719,
+          "log_loss": 0.5334,
+          "accuracy": 0.752
+        },
+        "past beat rate only": {
+          "n": 141,
+          "brier": 0.2233,
+          "log_loss": 0.6391,
+          "accuracy": 0.681
+        },
+        "AI, as it came": {
+          "n": 141,
+          "brier": 0.169,
+          "log_loss": 0.5166,
+          "accuracy": 0.766
+        }
+      },
+      "corrected_minus_regression": {
+        "mean": -0.0125,
+        "n": 141,
+        "ci95": [
+          -0.0661,
+          0.041
+        ],
+        "detectable": 0.0677,
+        "firms": 48,
+        "quarters": 4,
+        "warning": "only 4 quarters: treat the interval as rough"
+      },
+      "corrected_minus_past_rate": {
+        "mean": -0.0514,
+        "n": 141,
+        "ci95": [
+          -0.1128,
+          0.01
+        ],
+        "detectable": 0.0776,
+        "firms": 48,
+        "quarters": 4,
+        "warning": "only 4 quarters: treat the interval as rough"
+      }
+    }
+  },
+  "5_against_tougher_regression": {
+    "tasks": 240,
+    "quarters": 7,
+    "left_out_may_have_seen": 0,
+    "left_out_no_match": 0,
+    "share_yes": 0.637,
+    "average_forecast": {
+      "regression": 0.652,
+      "AI": 0.642,
+      "average of the two": 0.647
+    },
+    "ranking": {
+      "regression": 0.793,
+      "AI": 0.82,
+      "average of the two": 0.834
+    },
+    "scores": {
+      "regression": {
+        "n": 240,
+        "brier": 0.18,
+        "log_loss": 0.5385,
+        "accuracy": 0.75
+      },
+      "AI": {
+        "n": 240,
+        "brier": 0.1642,
+        "log_loss": 0.5056,
+        "accuracy": 0.775
+      },
+      "average of the two": {
+        "n": 240,
+        "brier": 0.1662,
+        "log_loss": 0.5096,
+        "accuracy": 0.796
+      }
+    },
+    "ai_minus_regression": {
+      "mean": -0.0159,
+      "n": 240,
+      "ci95": [
+        -0.0435,
+        0.0118
+      ],
+      "detectable": 0.0371,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "average_minus_regression": {
+      "mean": -0.0138,
+      "n": 240,
+      "ci95": [
+        -0.0294,
+        0.0018
+      ],
+      "detectable": 0.021,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "does_ai_add_anything": {
+      "points": 15.2,
+      "ci95": [
+        4.6,
+        25.8
+      ]
+    },
+    "verdict": "the AI adds information the regression misses",
+    "after_recalibration": {
+      "tasks": 141,
+      "scores": {
+        "regression": {
+          "n": 141,
+          "brier": 0.1669,
+          "log_loss": 0.5096,
+          "accuracy": 0.787
+        },
+        "AI, corrected": {
+          "n": 141,
+          "brier": 0.1719,
+          "log_loss": 0.5334,
+          "accuracy": 0.752
+        },
+        "past beat rate only": {
+          "n": 141,
+          "brier": 0.2233,
+          "log_loss": 0.6391,
+          "accuracy": 0.681
+        },
+        "AI, as it came": {
+          "n": 141,
+          "brier": 0.169,
+          "log_loss": 0.5166,
+          "accuracy": 0.766
+        }
+      },
+      "corrected_minus_regression": {
+        "mean": 0.005,
+        "n": 141,
+        "ci95": [
+          -0.0441,
+          0.0541
+        ],
+        "detectable": 0.0621,
+        "firms": 48,
+        "quarters": 4,
+        "warning": "only 4 quarters: treat the interval as rough"
+      },
+      "corrected_minus_past_rate": {
+        "mean": -0.0514,
+        "n": 141,
+        "ci95": [
+          -0.1128,
+          0.01
+        ],
+        "detectable": 0.0776,
+        "firms": 48,
+        "quarters": 4,
+        "warning": "only 4 quarters: treat the interval as rough"
+      }
+    }
+  },
+  "6_reading": {
+    "tasks": 426,
+    "quarters": 11,
+    "share_up": 0.629,
+    "versions": {
+      "everything": {
+        "brier": 0.1691,
+        "average_forecast": 0.594,
+        "ranking": 0.812
+      },
+      "numbers": {
+        "brier": 0.185,
+        "average_forecast": 0.58,
+        "ranking": 0.782
+      },
+      "words": {
+        "brier": 0.2008,
+        "average_forecast": 0.622,
+        "ranking": 0.719
+      },
+      "tougher regression": {
+        "brier": 0.1808,
+        "average_forecast": 0.639,
+        "ranking": 0.807
+      },
+      "past share of rises": {
+        "brier": 0.2365,
+        "average_forecast": 0.612,
+        "ranking": 0.483
+      }
+    },
+    "question_1_do_words_alone_add": {
+      "n": 426,
+      "points": 9.2,
+      "ci95": [
+        3.8,
+        14.7
+      ],
+      "answer": "yes"
+    },
+    "question_2_do_filings_help": {
+      "mean": -0.0159,
+      "n": 426,
+      "ci95": [
+        -0.0309,
+        -0.0009
+      ],
+      "detectable": 0.0206,
+      "firms": 48,
+      "quarters": 11,
+      "answer": "yes"
+    },
+    "words_minus_past_share": {
+      "mean": -0.0358,
+      "n": 426,
+      "ci95": [
+        -0.0626,
+        -0.0089
+      ],
+      "detectable": 0.037,
+      "firms": 48,
+      "quarters": 11
+    },
+    "numbers_add": {
+      "n": 426,
+      "points": 11.0,
+      "ci95": [
+        3.2,
+        18.8
+      ]
+    },
+    "everything_adds": {
+      "n": 426,
+      "points": 14.5,
+      "ci95": [
+        7.5,
+        21.6
+      ]
+    },
+    "everything_adds_on_new_quarters": {
+      "n": 186,
+      "points": 15.9,
+      "ci95": [
+        4.3,
+        27.4
+      ]
+    },
+    "answers": {
+      "total": 2556,
+      "unreadable": 0,
+      "cut_off": 0
+    }
+  },
+  "6_robustness": {
+    "words_alone_add": {
+      "all": {
+        "n": 426,
+        "points": 9.2,
+        "ci95": [
+          3.8,
+          14.7
+        ]
+      },
+      "leaving_out": [
+        {
+          "quarter": "2024Q2",
+          "n": 420,
+          "points": 9.1,
+          "ci95": [
+            3.6,
+            14.6
+          ]
+        },
+        {
+          "quarter": "2024Q3",
+          "n": 379,
+          "points": 8.9,
+          "ci95": [
+            2.6,
+            15.1
+          ]
+        },
+        {
+          "quarter": "2024Q4",
+          "n": 381,
+          "points": 9.3,
+          "ci95": [
+            2.6,
+            15.9
+          ]
+        },
+        {
+          "quarter": "2025Q1",
+          "n": 378,
+          "points": 9.9,
+          "ci95": [
+            3.9,
+            16.0
+          ]
+        },
+        {
+          "quarter": "2025Q2",
+          "n": 380,
+          "points": 8.2,
+          "ci95": [
+            2.8,
+            13.6
+          ]
+        },
+        {
+          "quarter": "2025Q3",
+          "n": 379,
+          "points": 8.7,
+          "ci95": [
+            2.9,
+            14.4
+          ]
+        },
+        {
+          "quarter": "2025Q4",
+          "n": 380,
+          "points": 8.6,
+          "ci95": [
+            2.6,
+            14.6
+          ]
+        },
+        {
+          "quarter": "2026Q1",
+          "n": 378,
+          "points": 8.5,
+          "ci95": [
+            2.8,
+            14.2
+          ]
+        },
+        {
+          "quarter": "2026Q2",
+          "n": 381,
+          "points": 10.4,
+          "ci95": [
+            4.6,
+            16.1
+          ]
+        },
+        {
+          "quarter": "2026Q3",
+          "n": 380,
+          "points": 10.5,
+          "ci95": [
+            4.9,
+            16.1
+          ]
+        },
+        {
+          "quarter": "2026Q4",
+          "n": 424,
+          "points": 9.4,
+          "ci95": [
+            3.8,
+            15.0
+          ]
+        }
+      ]
+    },
+    "filings_improve_forecasts": {
+      "all": {
+        "mean": -0.0159,
+        "n": 426,
+        "ci95": [
+          -0.0309,
+          -0.0009
+        ],
+        "detectable": 0.0206,
+        "firms": 48,
+        "quarters": 11
+      },
+      "by_quarter": [
+        {
+          "quarter": "2024Q2",
+          "n": 6,
+          "mean": -0.1065
+        },
+        {
+          "quarter": "2024Q3",
+          "n": 47,
+          "mean": -0.0051
+        },
+        {
+          "quarter": "2024Q4",
+          "n": 45,
+          "mean": 0.0016
+        },
+        {
+          "quarter": "2025Q1",
+          "n": 48,
+          "mean": -0.034
+        },
+        {
+          "quarter": "2025Q2",
+          "n": 46,
+          "mean": -0.0241
+        },
+        {
+          "quarter": "2025Q3",
+          "n": 47,
+          "mean": -0.0342
+        },
+        {
+          "quarter": "2025Q4",
+          "n": 46,
+          "mean": -0.0158
+        },
+        {
+          "quarter": "2026Q1",
+          "n": 48,
+          "mean": -0.0078
+        },
+        {
+          "quarter": "2026Q2",
+          "n": 45,
+          "mean": -0.0277
+        },
+        {
+          "quarter": "2026Q3",
+          "n": 46,
+          "mean": 0.0168
+        },
+        {
+          "quarter": "2026Q4",
+          "n": 2,
+          "mean": -0.0267
+        }
+      ],
+      "leaving_out": [
+        {
+          "quarter": "2024Q2",
+          "mean": -0.0146,
+          "n": 420,
+          "ci95": [
+            -0.0295,
+            0.0002
+          ],
+          "detectable": 0.0204,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2024Q3",
+          "mean": -0.0173,
+          "n": 379,
+          "ci95": [
+            -0.0331,
+            -0.0014
+          ],
+          "detectable": 0.0217,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2024Q4",
+          "mean": -0.018,
+          "n": 381,
+          "ci95": [
+            -0.0355,
+            -0.0004
+          ],
+          "detectable": 0.024,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2025Q1",
+          "mean": -0.0136,
+          "n": 378,
+          "ci95": [
+            -0.03,
+            0.0027
+          ],
+          "detectable": 0.0224,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2025Q2",
+          "mean": -0.0149,
+          "n": 380,
+          "ci95": [
+            -0.0321,
+            0.0022
+          ],
+          "detectable": 0.0235,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2025Q3",
+          "mean": -0.0136,
+          "n": 379,
+          "ci95": [
+            -0.03,
+            0.0027
+          ],
+          "detectable": 0.0224,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2025Q4",
+          "mean": -0.0159,
+          "n": 380,
+          "ci95": [
+            -0.0306,
+            -0.0012
+          ],
+          "detectable": 0.0202,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2026Q1",
+          "mean": -0.0169,
+          "n": 378,
+          "ci95": [
+            -0.0332,
+            -0.0007
+          ],
+          "detectable": 0.0222,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2026Q2",
+          "mean": -0.0145,
+          "n": 381,
+          "ci95": [
+            -0.0295,
+            0.0004
+          ],
+          "detectable": 0.0205,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2026Q3",
+          "mean": -0.0199,
+          "n": 380,
+          "ci95": [
+            -0.0363,
+            -0.0034
+          ],
+          "detectable": 0.0226,
+          "firms": 48,
+          "quarters": 10
+        },
+        {
+          "quarter": "2026Q4",
+          "mean": -0.0159,
+          "n": 424,
+          "ci95": [
+            -0.0311,
+            -0.0006
+          ],
+          "detectable": 0.0209,
+          "firms": 48,
+          "quarters": 10
+        }
+      ]
+    }
+  },
+  "6_missing_cases": {
+    "included": {
+      "n": 399,
+      "share_up": 0.639,
+      "regression_brier": 0.1786
+    },
+    "left_out": {
+      "n": 27,
+      "share_up": 0.481,
+      "regression_brier": 0.2136
+    },
+    "by_quarter": [
+      {
+        "key": "2024Q2",
+        "included": 6,
+        "left_out": 0,
+        "share_left_out": 0.0
+      },
+      {
+        "key": "2024Q3",
+        "included": 44,
+        "left_out": 3,
+        "share_left_out": 0.064
+      },
+      {
+        "key": "2024Q4",
+        "included": 41,
+        "left_out": 4,
+        "share_left_out": 0.089
+      },
+      {
+        "key": "2025Q1",
+        "included": 46,
+        "left_out": 2,
+        "share_left_out": 0.042
+      },
+      {
+        "key": "2025Q2",
+        "included": 43,
+        "left_out": 3,
+        "share_left_out": 0.065
+      },
+      {
+        "key": "2025Q3",
+        "included": 43,
+        "left_out": 4,
+        "share_left_out": 0.085
+      },
+      {
+        "key": "2025Q4",
+        "included": 42,
+        "left_out": 4,
+        "share_left_out": 0.087
+      },
+      {
+        "key": "2026Q1",
+        "included": 46,
+        "left_out": 2,
+        "share_left_out": 0.042
+      },
+      {
+        "key": "2026Q2",
+        "included": 43,
+        "left_out": 2,
+        "share_left_out": 0.044
+      },
+      {
+        "key": "2026Q3",
+        "included": 43,
+        "left_out": 3,
+        "share_left_out": 0.065
+      },
+      {
+        "key": "2026Q4",
+        "included": 2,
+        "left_out": 0,
+        "share_left_out": 0.0
+      }
+    ],
+    "firms_with_cases_left_out": [
+      {
+        "key": "ABBV",
+        "included": 6,
+        "left_out": 3,
+        "share_left_out": 0.333
+      },
+      {
+        "key": "CVX",
+        "included": 7,
+        "left_out": 2,
+        "share_left_out": 0.222
+      },
+      {
+        "key": "JNJ",
+        "included": 7,
+        "left_out": 2,
+        "share_left_out": 0.222
+      },
+      {
+        "key": "MSFT",
+        "included": 7,
+        "left_out": 2,
+        "share_left_out": 0.222
+      },
+      {
+        "key": "UNH",
+        "included": 7,
+        "left_out": 2,
+        "share_left_out": 0.222
+      },
+      {
+        "key": "AAPL",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "ADBE",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "CAT",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "CMCSA",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "COST",
+        "included": 9,
+        "left_out": 1,
+        "share_left_out": 0.1
+      },
+      {
+        "key": "HD",
+        "included": 9,
+        "left_out": 1,
+        "share_left_out": 0.1
+      },
+      {
+        "key": "MRK",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "MS",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "NEE",
+        "included": 6,
+        "left_out": 1,
+        "share_left_out": 0.143
+      },
+      {
+        "key": "NKE",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "ORCL",
+        "included": 9,
+        "left_out": 1,
+        "share_left_out": 0.1
+      },
+      {
+        "key": "PEP",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "PFE",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "T",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "VZ",
+        "included": 8,
+        "left_out": 1,
+        "share_left_out": 0.111
+      },
+      {
+        "key": "WMT",
+        "included": 9,
+        "left_out": 1,
+        "share_left_out": 0.1
+      }
+    ]
   }
 }

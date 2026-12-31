@@ -1,0 +1,120 @@
+{
+  "tasks": 415,
+  "quarters": 10,
+  "left_out_may_have_seen": 0,
+  "left_out_no_match": 11,
+  "share_yes": 0.834,
+  "average_forecast": {
+    "regression": 0.802,
+    "AI": 0.633,
+    "average of the two": 0.718
+  },
+  "ranking": {
+    "regression": 0.71,
+    "AI": 0.592,
+    "average of the two": 0.701
+  },
+  "scores": {
+    "regression": {
+      "n": 415,
+      "brier": 0.1266,
+      "log_loss": 0.4134,
+      "accuracy": 0.829
+    },
+    "AI": {
+      "n": 415,
+      "brier": 0.1876,
+      "log_loss": 0.5609,
+      "accuracy": 0.742
+    },
+    "average of the two": {
+      "n": 415,
+      "brier": 0.1434,
+      "log_loss": 0.4608,
+      "accuracy": 0.831
+    }
+  },
+  "ai_minus_regression": {
+    "mean": 0.061,
+    "n": 415,
+    "ci95": [
+      0.0338,
+      0.0881
+    ],
+    "detectable": 0.0372,
+    "firms": 48,
+    "quarters": 10
+  },
+  "average_minus_regression": {
+    "mean": 0.0168,
+    "n": 415,
+    "ci95": [
+      0.0055,
+      0.0281
+    ],
+    "detectable": 0.0155,
+    "firms": 48,
+    "quarters": 10
+  },
+  "does_ai_add_anything": {
+    "points": 2.6,
+    "ci95": [
+      -1.1,
+      6.3
+    ]
+  },
+  "verdict": "no clear sign that the AI adds anything",
+  "after_recalibration": {
+    "tasks": 318,
+    "scores": {
+      "regression": {
+        "n": 318,
+        "brier": 0.1278,
+        "log_loss": 0.4182,
+        "accuracy": 0.833
+      },
+      "AI, corrected": {
+        "n": 318,
+        "brier": 0.1367,
+        "log_loss": 0.4438,
+        "accuracy": 0.836
+      },
+      "past beat rate only": {
+        "n": 318,
+        "brier": 0.137,
+        "log_loss": 0.4463,
+        "accuracy": 0.836
+      },
+      "AI, as it came": {
+        "n": 318,
+        "brier": 0.1895,
+        "log_loss": 0.5649,
+        "accuracy": 0.73
+      }
+    },
+    "corrected_minus_regression": {
+      "mean": 0.0089,
+      "n": 318,
+      "ci95": [
+        -0.0137,
+        0.0315
+      ],
+      "detectable": 0.0304,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    },
+    "corrected_minus_past_rate": {
+      "mean": -0.0003,
+      "n": 318,
+      "ci95": [
+        -0.0055,
+        0.0049
+      ],
+      "detectable": 0.007,
+      "firms": 48,
+      "quarters": 7,
+      "warning": "only 7 quarters: treat the interval as rough"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 432" width="760" height="432" role="img" aria-label="Debate made no clear difference, whichever quarter is left out: All tasks -0.0035; Without the pilot -0.0022; Without 2025Q2 -0.0031; Without 2025Q3 -0.0009; Without 2025Q4 -0.0048; Without 2026Q1 -0.0053; Without 2026Q2 -0.0044; Without 2026Q3 -0.0027; Without 2026Q4 -0.0033" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<title>Debate made no clear difference, whichever quarter is left out</title>
+<rect width="760" height="432" rx="8" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="600">Debate made no clear difference, whichever quarter is left out</text>
+<text x="24.0" y="56.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Debate minus second look, change in Brier score. Left of zero means debate helped.</text>
+<line x1="170.0" y1="84.0" x2="170.0" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="170.0" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-0.03</text>
+<line x1="253.3" y1="84.0" x2="253.3" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="253.3" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-0.02</text>
+<line x1="336.7" y1="84.0" x2="336.7" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="336.7" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">-0.01</text>
+<line x1="420.0" y1="84.0" x2="420.0" y2="372.0" stroke="#a3a3a3" stroke-width="1.0" />
+<text x="420.0" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<line x1="503.3" y1="84.0" x2="503.3" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="503.3" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+0.01</text>
+<line x1="586.7" y1="84.0" x2="586.7" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="586.7" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+0.02</text>
+<line x1="670.0" y1="84.0" x2="670.0" y2="372.0" stroke="#e6e6e6" stroke-width="1.0" />
+<text x="670.0" y="390.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">+0.03</text>
+<text x="156.0" y="104.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600">All tasks</text>
+<line x1="275.0" y1="100.0" x2="507.5" y2="100.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="390.8" cy="100.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="104.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0035</text>
+<text x="156.0" y="136.0" font-size="13" fill="#191919" text-anchor="end" font-weight="600">Without the pilot</text>
+<line x1="245.0" y1="132.0" x2="558.3" y2="132.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="401.7" cy="132.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="136.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0022</text>
+<text x="156.0" y="168.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2025Q2</text>
+<line x1="270.0" y1="164.0" x2="519.2" y2="164.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="394.2" cy="164.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="168.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0031</text>
+<text x="156.0" y="200.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2025Q3</text>
+<line x1="265.8" y1="196.0" x2="559.2" y2="196.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="412.5" cy="196.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="200.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0009</text>
+<text x="156.0" y="232.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2025Q4</text>
+<line x1="255.8" y1="228.0" x2="504.2" y2="228.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="380.0" cy="228.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="232.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0048</text>
+<text x="156.0" y="264.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2026Q1</text>
+<line x1="245.0" y1="260.0" x2="506.7" y2="260.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="375.8" cy="260.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="264.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0053</text>
+<text x="156.0" y="296.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2026Q2</text>
+<line x1="230.8" y1="292.0" x2="535.8" y2="292.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="383.3" cy="292.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="296.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0044</text>
+<text x="156.0" y="328.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2026Q3</text>
+<line x1="277.5" y1="324.0" x2="517.5" y2="324.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="397.5" cy="324.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="328.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0027</text>
+<text x="156.0" y="360.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Without 2026Q4</text>
+<line x1="270.0" y1="356.0" x2="515.8" y2="356.0" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round"/>
+<circle cx="392.5" cy="356.0" r="5.5" fill="#a3a3a3" stroke="#ffffff" stroke-width="2"/>
+<text x="748.0" y="360.0" font-size="13" fill="#191919" text-anchor="end" font-weight="400">-0.0033</text>
+<text x="24.0" y="416.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Lines are 95% intervals, clustered by firm and quarter.</text>
+</svg>

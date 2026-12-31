@@ -1,9 +1,9 @@
 {
-  "published_at": "2026-12-31T13:07:22+00:00",
-  "code_commit": "cefb9a5771e8cc9acc40fcca7dbcd60387a95399",
-  "python": "3.13.18",
+  "published_at": "2026-12-31T13:15:13+00:00",
+  "code_commit": "46b4b9a1eaf4fb79a2e55b9f960cb1228bd29427",
+  "python": "3.15.3",
   "packages": {
-    "litellm": "1.115.0",
+    "litellm": "1.115.1",
     "numpy": "2.5.5",
     "beautifulsoup4": "4.15.0",
     "lxml": "6.2.1"
@@ -12,9 +12,645 @@
     "I/B/E/S estimates, and which firms beat them": "licensed through WRDS; averages only",
     "the models' written reasoning and the filings they read": "large; filings are free from the SEC with `era download`"
   },
-  "runs": {},
+  "runs": {
+    "teamwork-same-reflect": {
+      "settings": {
+        "setup": "teamwork-same",
+        "protocol": "reflect",
+        "rounds": 1,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "gpt_oss",
+            1
+          ],
+          [
+            "gpt_oss",
+            2
+          ],
+          [
+            "gpt_oss",
+            3
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 240,
+      "first_made": "2026-12-29T09:55:13+00:00",
+      "last_made": "2026-12-29T17:26:49+00:00",
+      "paid_calls": 1920,
+      "input_tokens": 20746128,
+      "output_tokens": 1524649,
+      "cost_usd": 1.42,
+      "served_by": {
+        "gpt_oss": {
+          "Crusoe": 128,
+          "DeepInfra": 1792
+        }
+      }
+    },
+    "teamwork-same-debate": {
+      "settings": {
+        "setup": "teamwork-same",
+        "protocol": "debate",
+        "rounds": 1,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "gpt_oss",
+            1
+          ],
+          [
+            "gpt_oss",
+            2
+          ],
+          [
+            "gpt_oss",
+            3
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 240,
+      "first_made": "2026-12-29T09:58:02+00:00",
+      "last_made": "2026-12-29T17:27:37+00:00",
+      "paid_calls": 960,
+      "input_tokens": 10923397,
+      "output_tokens": 583981,
+      "cost_usd": 0.69,
+      "served_by": {
+        "gpt_oss": {
+          "Crusoe": 46,
+          "DeepInfra": 914
+        }
+      }
+    },
+    "teamwork-diverse-reflect": {
+      "settings": {
+        "setup": "teamwork-diverse",
+        "protocol": "reflect",
+        "rounds": 1,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "llama4",
+            0
+          ],
+          [
+            "deepseek_v31",
+            0
+          ],
+          [
+            "qwen3",
+            0
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ],
+          "llama4": [
+            "openrouter/meta-llama/llama-4-maverick",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "parasail/fp8"
+                  ]
+                }
+              }
+            }
+          ],
+          "deepseek_v31": [
+            "openrouter/deepseek/deepseek-chat-v3.1",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/fp4"
+                  ]
+                }
+              }
+            }
+          ],
+          "qwen3": [
+            "openrouter/qwen/qwen3-235b-a22b-2507",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/fp8",
+                    "parasail/fp8"
+                  ],
+                  "order": [
+                    "deepinfra/fp8",
+                    "parasail/fp8"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 240,
+      "first_made": "2026-12-29T09:59:48+00:00",
+      "last_made": "2026-12-29T17:28:56+00:00",
+      "paid_calls": 1440,
+      "input_tokens": 16090667,
+      "output_tokens": 331241,
+      "cost_usd": 4.2,
+      "served_by": {
+        "llama4": {
+          "Parasail": 480
+        },
+        "deepseek_v31": {
+          "DeepInfra": 480
+        },
+        "qwen3": {
+          "DeepInfra": 480
+        }
+      }
+    },
+    "teamwork-diverse-debate": {
+      "settings": {
+        "setup": "teamwork-diverse",
+        "protocol": "debate",
+        "rounds": 1,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "llama4",
+            0
+          ],
+          [
+            "deepseek_v31",
+            0
+          ],
+          [
+            "qwen3",
+            0
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ],
+          "llama4": [
+            "openrouter/meta-llama/llama-4-maverick",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "parasail/fp8"
+                  ]
+                }
+              }
+            }
+          ],
+          "deepseek_v31": [
+            "openrouter/deepseek/deepseek-chat-v3.1",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/fp4"
+                  ]
+                }
+              }
+            }
+          ],
+          "qwen3": [
+            "openrouter/qwen/qwen3-235b-a22b-2507",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/fp8",
+                    "parasail/fp8"
+                  ],
+                  "order": [
+                    "deepinfra/fp8",
+                    "parasail/fp8"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 240,
+      "first_made": "2026-12-29T10:00:48+00:00",
+      "last_made": "2026-12-29T17:29:37+00:00",
+      "paid_calls": 960,
+      "input_tokens": 11138552,
+      "output_tokens": 298906,
+      "cost_usd": 2.36,
+      "served_by": {
+        "llama4": {
+          "Parasail": 240
+        },
+        "deepseek_v31": {
+          "DeepInfra": 240
+        },
+        "qwen3": {
+          "DeepInfra": 240
+        },
+        "gpt_oss": {
+          "DeepInfra": 232,
+          "Crusoe": 8
+        }
+      }
+    },
+    "reading-numbers": {
+      "settings": {
+        "view": "numbers",
+        "setup": "reading",
+        "protocol": "independent",
+        "rounds": 0,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "gpt_oss",
+            1
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 426,
+      "first_made": "2026-12-29T23:13:09+00:00",
+      "last_made": "2026-12-31T13:06:13+00:00",
+      "paid_calls": 852,
+      "input_tokens": 396977,
+      "output_tokens": 521224,
+      "cost_usd": 0.15,
+      "served_by": {
+        "gpt_oss": {
+          "DeepInfra": 793,
+          "Crusoe": 59
+        }
+      }
+    },
+    "reading-words": {
+      "settings": {
+        "view": "words",
+        "setup": "reading",
+        "protocol": "independent",
+        "rounds": 0,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "gpt_oss",
+            1
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 426,
+      "first_made": "2026-12-29T23:13:51+00:00",
+      "last_made": "2026-12-31T12:58:27+00:00",
+      "paid_calls": 852,
+      "input_tokens": 6498438,
+      "output_tokens": 473172,
+      "cost_usd": 0.44,
+      "served_by": {
+        "gpt_oss": {
+          "DeepInfra": 790,
+          "Crusoe": 62
+        }
+      }
+    },
+    "reading-everything": {
+      "settings": {
+        "setup": "reading",
+        "protocol": "independent",
+        "rounds": 0,
+        "recall": false,
+        "question": "last_year",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ],
+          [
+            "gpt_oss",
+            1
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 426,
+      "first_made": "2026-12-29T23:11:57+00:00",
+      "last_made": "2026-12-31T13:03:51+00:00",
+      "paid_calls": 372,
+      "input_tokens": 3967690,
+      "output_tokens": 295815,
+      "cost_usd": 0.27,
+      "served_by": {
+        "gpt_oss": {
+          "DeepInfra": 346,
+          "Crusoe": 26
+        }
+      }
+    },
+    "ai-analysts-2": {
+      "settings": {
+        "setup": "A",
+        "protocol": "independent",
+        "rounds": 0,
+        "recall": false,
+        "question": "analysts",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 426,
+      "first_made": "2026-12-28T18:52:03+00:00",
+      "last_made": "2026-12-28T21:57:25+00:00",
+      "paid_calls": 426,
+      "input_tokens": 4547907,
+      "output_tokens": 313739,
+      "cost_usd": 0.31,
+      "served_by": {
+        "gpt_oss": {
+          "Crusoe": 28,
+          "DeepInfra": 398
+        }
+      }
+    },
+    "ai-told": {
+      "settings": {
+        "base_rate": "Background: in a typical quarter, roughly three quarters of large US companies beat the median estimate. Start from that and adjust for this company.\n\n",
+        "setup": "A",
+        "protocol": "independent",
+        "rounds": 0,
+        "recall": false,
+        "question": "analysts",
+        "members": [
+          [
+            "gpt_oss",
+            0
+          ]
+        ],
+        "prompts": "5ab1a8faed7e",
+        "models": {
+          "gpt_oss": [
+            "openrouter/openai/gpt-oss-120b",
+            {
+              "temperature": 1.0,
+              "extra_body": {
+                "provider": {
+                  "only": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ],
+                  "order": [
+                    "deepinfra/bf16",
+                    "crusoe/bf16",
+                    "coreweave/fp4"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "forecasts": 426,
+      "first_made": "2026-12-28T22:56:34+00:00",
+      "last_made": "2026-12-29T00:54:26+00:00",
+      "paid_calls": 426,
+      "input_tokens": 4562903,
+      "output_tokens": 308387,
+      "cost_usd": 0.31,
+      "served_by": {
+        "gpt_oss": {
+          "DeepInfra": 162,
+          "Crusoe": 264
+        }
+      }
+    }
+  },
   "sha256": {
+    "aggregates/ai-analysts-2.json": "e0ce9588dd52977573957a234649f02415c75dc91e17107267a5a84f8a3fa6b7",
+    "aggregates/ai-told.json": "41ef9fcb88d075164740164ed07d0ec04b401c90612d1fab7bed544b16ac3c2f",
     "aggregates/analysts-regression.json": "2733e7e014d96b14234816b479ac345e7211f86cf710296ca41d73be5a51eecd",
-    "tasks.csv": "cbc5cb77723962f4d2563ee3d418f4fdcac1d94d94930d3915175cac909ffa2c"
+    "forecasts/ai-analysts-2.csv": "7e3c8d4fbe106242eb4be18d3e19c6fb5f82f57ed1cf114cf30e236900b29fbf",
+    "forecasts/ai-told.csv": "f56b3bddb4eb628ae3ff48c53db3ffddc61db5ad3b96d19e9aa28c5cf1eecabc",
+    "forecasts/reading-everything.csv": "adb231f51c047c388f8f5bbc3bc249f3661c42c3dcdeacf039f940ffbd85ead5",
+    "forecasts/reading-numbers.csv": "61b826893bcc27fadac416bc2e83b961bd5ab5c6eb874a2add22ea9e185c3970",
+    "forecasts/reading-words.csv": "5ae03da4889cb25e91d9993e40aaed7708ec5d239295abc18805f5729f5f29f3",
+    "forecasts/teamwork-diverse-debate.csv": "8a2a6ccce3321556af64560cae5c818e3264322fea3fdccedb470c790a9bced3",
+    "forecasts/teamwork-diverse-reflect.csv": "da9b8988d90b83202bfcd5b0692ed77559e4b0ad6438371250ddedf174a9ebbd",
+    "forecasts/teamwork-same-debate.csv": "a3cc8aeac557c9371ac5703ea7e6a8c5fbac0ee2a430fcee28fb67bd19e176ff",
+    "forecasts/teamwork-same-reflect.csv": "f64192ffc877b9a2a56b737629bbee41154f3ad16801d0d5c8b7321076e4a1e5",
+    "tasks.csv": "400b04976f9630a8d8196bcbf859a89fa9f1052d4ca68bd7723eb111bd83fc4b"
   }
 }
