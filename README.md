@@ -14,6 +14,7 @@ Everything is tested on 50 large US companies, using only what was public before
 | Do AI models forecast better together? | **No clear benefit.** Debating was no better than taking a second look alone |
 | Does it help if the models are different? | **No clear sign of it.** They share many of the same blind spots |
 | Does AI know something the regression doesn't? | **About beating last year, yes. About beating analysts, no clear sign** |
+| Is it reading the filings, or doing arithmetic? | **Both.** Even with every number removed, the words of the filings carry information the regression misses |
 
 Scores are **Brier scores**: the average squared gap between the forecast probability and what
 happened. Lower is better, and a coin flip scores 0.250. Brackets show 95% intervals, clustered by
@@ -157,32 +158,42 @@ tried on later years, improved the regression from 0.203 to 0.190 on all 1,716 r
   the AI preferred by one standard deviation was 15 points more likely to see EPS rise (5 to 26).
 - **But nearly half its lead was that one number.** Against the tougher regression the lead falls
   from 0.029 to 0.016 (−0.012 to 0.044), so the AI can no longer be called the better forecaster.
-- **Treat this as a lead to follow up, not a settled result.** It wasn't one of the two planned
-  questions, and all 240 results come from seven quarters. Four copies of gpt-oss answering alone
-  (0.168) weren't clearly better than even the original regression (by 0.025, −0.012 to 0.061).
+- **It wasn't one of the two planned questions**, and all 240 results come from seven quarters. Result 6
+  checks it on earlier quarters that hadn't been used. Four copies of gpt-oss answering alone (0.168)
+  weren't clearly better than even the original regression (by 0.025, −0.012 to 0.061).
 
-### Next: is the AI reading, or doing arithmetic?
-`era reading` asks gpt-oss the same question from three versions of the evidence: past EPS **numbers**
-only, the **words** of the filings with every digit and table removed, and **everything**. It uses about
-426 results from after its training ended, 186 of them not used in any test above.
+## 6. The AI is reading, not just doing arithmetic
 
-**The plan, fixed before running it:**
-- Main question: do words alone tell us something the numbers don't? Yes if, holding the tougher
-  regression's forecast fixed, a higher words-only forecast means a higher chance that EPS rises, with
-  the whole 95% interval above zero.
-- Second question: do the filings make the forecasts better? Yes if "everything" beats "numbers", with
-  the whole interval below zero.
+gpt-oss answered the same question, will EPS beat last year, from three versions of the evidence, for
+**399 results over 11 quarters** from after its training ended.
 
-### Next: does a stronger model change the answers?
-Results 3 and 5 rest on open-weight models. GPT-4.1 is a larger commercial model whose training ended
-in June 2024, so it leaves the same unseen results as gpt-oss.
+| What the AI saw | Brier | Ranking |
+|---|---|---|
+| **Everything** | **0.165** | **0.82** |
+| Numbers only: past EPS, no filings | 0.185 | 0.78 |
+| Words only: the filings with every digit and table removed, and no EPS | 0.200 | 0.71 |
+| *Tougher regression, for comparison* | *0.179* | *0.81* |
+| *Past share of rises, for comparison* | *0.235* | *0.48* |
 
-**The plan, fixed before running it.** The same tests and rules as before, once each, one answer per firm:
-- **Beating analysts, with GPT-4.1.** Yes only if, holding the regression's forecast fixed, a higher AI
-  forecast means a higher chance of a beat, with the whole 95% interval above zero.
-- **Reading or arithmetic, with GPT-4.1.** The same two questions as for gpt-oss.
-- **GPT-4.1 mini on beating analysts**, only to see whether the bigger model does better. No claim will
-  rest on it.
+In "words only", *sales rose 12% to $4.1 billion* becomes *sales rose [number] to [number] billion*.
+
+Both questions were
+[fixed beforehand](https://github.com/isum386-boop/AI-agent-M-A-/commit/7117d10), and both answers are
+**yes**:
+
+1. **Do words alone tell us something the numbers don't? Yes.** Between two firms the tougher
+   regression rated equally, the one whose words the AI rated one standard deviation higher was
+   **9 points** more likely to see EPS rise (3 to 14).
+2. **Do the filings make the AI's forecasts better? Yes.** Adding them to the numbers improved its
+   score by 0.019 (0.003 to 0.036).
+
+- **Words alone are the weakest version.** They add to the numbers; they don't replace them.
+- **Result 5 held up on new data.** On 174 results from quarters not used before, the AI with everything
+  added 17 points to the tougher regression (5 to 29). This was a check, not a planned question.
+- **It still isn't clearly a better forecaster than the regression on its own.** What it offers is
+  information to combine with one.
+- **It doesn't say which words matter**, and it is one model with one prompt.
+- The run covers 399 of about 426 available results; the rest weren't finished in all three versions.
 
 ## Keeping it honest
 
@@ -195,13 +206,13 @@ in June 2024, so it leaves the same unseen results as gpt-oss.
 | Too little data | Every effect reports `detectable`, the smallest true effect the sample would usually pick up |
 | Mixed-up runs | Reusing a run name with different settings is refused |
 
-Five comparisons between AI and the regression were run: two at beating analysts and three at beating
-last year. All five are reported above.
+Every comparison between AI and the regression that was run is reported above, including the ones that
+found nothing. A repeat with a stronger commercial model (GPT-4.1) was planned but not run.
 
 ## Limitations
 - **It doesn't show you could make money.** Forecasts were never compared with share prices, which
   should already reflect much of this.
-- **Seven quarters of AI results** at beating last year, and ten at beating analysts. A different
+- **Eleven quarters of AI results** at beating last year, and ten at beating analysts. A different
   stretch of the economy could look different.
 - **Older, open-weight AI models.** Newer ones have too few results they can't have seen. The code
   can also run a newer line-up (Claude, Qwen-Max and others) and lock live forecasts before results
@@ -252,7 +263,7 @@ $9 in total. If it stops, run it again and it carries on. Then, for free:
 | `uv run era errors results/teamwork-diverse-debate` | Do the models make the same mistakes? |
 
 ### Reading or arithmetic?
-Needs filings since 2024. About $2:
+Needs filings since 2024 and `uv run era model`. About $2:
 
 ```bash
 uv run era reading --dry-run
