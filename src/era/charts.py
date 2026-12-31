@@ -107,3 +107,32 @@ def by_year_chart(years: list[dict], rival: str = "persistence") -> str:
                  _dot(x(r['rival']), y, GREY), _dot(x(r["regression"]), y, BLUE)]
     return _svg(bottom + 34, title, title + ". " + "; ".join(
         f"{r['year']}: regression {r['regression']:.3f}, simple rule {r['rival']:.3f}" for r in years), body)
+
+
+def debate_chart(s: dict) -> str:
+    """Debate minus second look: overall, without the pilot, and leaving out each quarter."""
+    rows = [("All tasks", s["all"], BLUE), ("Without the pilot", s["without_pilot"], BLUE)] if "without_pilot" in s \
+        else [("All tasks", s["all"], BLUE)]
+    rows += [(f"Without {x['quarter']}", x, GREY) for x in s["leaving_out"]]
+    left, right, top, step = 170, W - 90, 84, 32
+    limit = 0.01 * (int(max(abs(v) for _, e, _ in rows for v in e["ci95"]) / 0.01) + 1)
+    bottom = top + step * len(rows)
+
+    def x(v):
+        return left + (v + limit) / (2 * limit) * (right - left)
+    title = "Debate made no clear difference, whichever quarter is left out" if all(
+        e["ci95"][0] <= 0 <= e["ci95"][1] for _, e, _ in rows) else "How the debate effect changes with the tasks used"
+    body = [_text(24, 34, title, 18, weight=600),
+            _text(24, 56, "Debate minus second look, change in Brier score. Left of zero means debate helped.", 13, MUTED)]
+    ticks = round(limit / 0.01)
+    for i in range(-ticks, ticks + 1, 2 if ticks > 4 else 1):
+        v = i * 0.01
+        body += [_line(x(v), top, x(v), bottom, GREY if i == 0 else GRID),
+                 _text(x(v), bottom + 18, f"{v:+.2f}" if i else "0", 12, MUTED, "middle")]
+    for i, (name, e, colour) in enumerate(rows):
+        y = top + step * (i + 0.5)
+        body += [_text(left - 14, y + 4, name, 13, anchor="end", weight=600 if colour == BLUE else 400),
+                 _line(x(e["ci95"][0]), y, x(e["ci95"][1]), y, colour, 2, 'stroke-linecap="round"'),
+                 _dot(x(e["mean"]), y, colour), _text(right + 78, y + 4, f"{e['mean']:+.4f}", 13, anchor="end")]
+    body.append(_text(24, bottom + 44, "Lines are 95% intervals, clustered by firm and quarter.", 12, MUTED))
+    return _svg(bottom + 60, title, title + ": " + "; ".join(f"{n} {e['mean']:+.4f}" for n, e, _ in rows), body)

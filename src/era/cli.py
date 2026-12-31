@@ -50,6 +50,11 @@ def _need_keys(models, names) -> None:
         raise SystemExit(problem)
 
 
+def _with_filings(tasks, store):
+    return [t for t in tasks if store.documents(t.ticker, t.as_of, {"8-K-earnings"}, 1)
+            and store.documents(t.ticker, t.as_of, {"10-Q", "10-K"}, 1)]
+
+
 def _pick_tasks(args, models, names, store, recall=False):
     """The run's tasks: optionally only quarters no model could have trained on, then sampled."""
     from .tasks import load_tasks, quarter_of, spread_sample
@@ -63,8 +68,7 @@ def _pick_tasks(args, models, names, store, recall=False):
         tasks = [t for t in tasks if t.period_end > start]
         print(f"Unseen by every model: {len(tasks)} tasks for quarters ending after {start}")
     if not recall:  # without filings a model would only see the EPS history
-        ready = [t for t in tasks if store.documents(t.ticker, t.as_of, {"8-K-earnings"}, 1)
-                 and store.documents(t.ticker, t.as_of, {"10-Q", "10-K"}, 1)]
+        ready = _with_filings(tasks, store)
         if len(ready) < len(tasks):
             print(f"Left out {len(tasks) - len(ready)} tasks with no filings on disk from before "
                   "their date (`era download --since` an earlier date to include them)")
@@ -78,8 +82,8 @@ def _pick_tasks(args, models, names, store, recall=False):
 
 
 def cmd_download(args):
-    from .sec import SecClient, download_facts, download_ticker
-    client = SecClient(f"cross-model-equity-research {args.contact}" if args.contact else None)
+    from .sec import download_facts, download_ticker
+    client = _sec(args.contact)
     for t in _tickers(args):
         try:
             if args.facts_only:
@@ -353,28 +357,140 @@ def cmd_compare(args):
         Path(args.out).write_text(json.dumps(report, indent=2))
 
 
-def cmd_lock(args):
-    from .live import lock
+def cmd_live(args):
+    from datetime import timedelta
+
+    from .experiment import run
+    from .features import FeatureBuilder
+    from .live import first_release_date, lock
+    from .llm import LLMClient
+    from .regression import PENALTY, forecast_now
+    from .scoring import baselines
+    from .sec import SecClient, download_ticker
+    from .store import PointInTimeStore
+    from .tasks import build_tasks, quarterly_eps, upcoming_task
     out = FORECASTS_DIR / args.name
-    info = lock(RESULTS_DIR / args.name, Path(args.tasks), out)
-    print(f"Locked {info['forecasts']} forecasts in {out}")
-    print(f"Now publish them:  git add {out.relative_to(ROOT)} && git commit -m "
-          f"'Lock {args.name} forecasts' && git push")
+    if out.exists():
+        raise SystemExit(f"{args.name} is already locked. Locked forecasts are never replaced.")
+    models = _models(["gpt_oss"])
+    if not args.dry_run:
+        _need_keys(models, ["gpt_oss"])
+    client, today = _sec(args.contact), date.today()
+    universe = _tickers(argparse.Namespace(tickers=None))
+    print("Fetching the latest filings for 50 firms (a few minutes the first time)...")
+    for t in universe:
+        download_ticker(client, t, today - timedelta(days=230), log=lambda *_: None)
+    facts = {t: _facts(t) for t in universe}
+    histories = {t: quarterly_eps(f, t) for t, f in facts.items()}
+    published = [x for h in histories.values() for x in build_tasks(h, date(2010, 1, 1), today)]
+    upcoming = []
+    for h in histories.values():
+        t = upcoming_task(h, today) if h else None
+        if t and first_release_date(client, t.ticker, t.period_end, DATA_DIR) is None:
+            upcoming.append(t)
+    store = PointInTimeStore()
+    upcoming = _with_filings(upcoming, store)
+    if not upcoming:
+        raise SystemExit("No firm has an unreported quarter right now.")
+    print(f"{len(upcoming)} firms haven't reported yet")
+    builder = FeatureBuilder(facts, histories)
+    features = {t.task_id: builder.build_tough(t) for t in [*published, *upcoming]}
+    regression = forecast_now(published, upcoming, features, PENALTY)
+    if args.dry_run:
+        print("Everything is ready. Run it again without --dry-run to ask the AI (about $0.15) and lock.")
+        return
+    folder = RESULTS_DIR / f"live-{args.name}-{today}"
+    folder.mkdir(parents=True, exist_ok=True)
+    llm = LLMClient(models, args.budget, folder / "llm_calls.jsonl")
+    run(upcoming, [("gpt_oss", 0), ("gpt_oss", 1)], llm, store, histories, folder / "predictions.jsonl", "live",
+        workers=args.workers)
+    rows = _load_rows(folder)
+    if len(rows) < len(upcoming) and not args.lock_partial:
+        raise SystemExit(f"Only {len(rows)} of {len(upcoming)} finished, so nothing is locked yet. "
+                         "Run the same command again today.")
+    info = lock(rows, json.loads((folder / "run.json").read_text()), upcoming, regression,
+                baselines([*published, *upcoming])["recent_base_rate"], out)
+    print(f"\nLocked {info['forecasts']} forecasts (spent ${llm.spent_usd:.2f}). Now publish them, so GitHub "
+          f"records the date:\n  git add forecasts\n  git commit -m \"Lock {args.name} forecasts\"\n  git push")
 
 
-def cmd_resolve(args):
-    from .live import first_release_date, resolve
-    from .sec import SecClient, download_facts
+def cmd_live_score(args):
+    from .live import first_release_date, resolve, score
+    from .sec import download_facts
     from .tasks import load_tasks
-    locked, out = FORECASTS_DIR / args.name, RESULTS_DIR / f"{args.name}-resolved"
-    client, tasks = SecClient(), load_tasks(FORECASTS_DIR / args.name / "tasks.jsonl")
-    for ticker in sorted({t.ticker for t in tasks}):
+    locked = sorted(p.parent for p in FORECASTS_DIR.glob("*/LOCK.json"))
+    if not locked:
+        raise SystemExit("Nothing is locked yet. Start with `uv run era live`.")
+    client, rows, void = _sec(args.contact), [], []
+    tasks = {p: load_tasks(p / "tasks.jsonl") for p in locked}
+    tickers = {t.ticker for ts in tasks.values() for t in ts}
+    for ticker in sorted(tickers):
         download_facts(client, ticker)
-    released = {t.task_id: first_release_date(client, t.ticker, t.period_end, DATA_DIR) for t in tasks}
-    info = resolve(locked, _histories({t.ticker for t in tasks}), released, out)
-    print(f"{info['resolved']} of {info['forecasts']} forecasts now have results"
-          + (f"; void (made after results came out): {', '.join(info['void'])}" if info["void"] else ""))
-    print(f"Next: era score {out.relative_to(ROOT)}")
+    histories = _histories(tickers)
+    for p, ts in tasks.items():
+        released = {t.task_id: first_release_date(client, t.ticker, t.period_end, DATA_DIR) for t in ts}
+        got, late = resolve(p, histories, released)
+        rows, void = rows + got, void + late
+    out = score(rows) | {"void": void}
+    (ROOT / "docs" / "forward_test.json").write_text(json.dumps(out, indent=2) + "\n")
+    print(f"{out['with_results']} of {out['forecasts']} forecasts have results"
+          + (f"; {len(void)} void (made too late)" if void else ""))
+    if "brier" in out:
+        for k, v in out["brier"].items():
+            print(f"  {k.replace('_', ' '):22} Brier {v:.4f}")
+        m = out["main_blend_minus_regression"]
+        print(f"  Blend minus regression {m['mean']:+.4f} {m['ci95']}\n  {out['verdict']}")
+
+
+def _sec(contact):
+    from .sec import SecClient
+    return SecClient(f"cross-model-equity-research {contact}" if contact else None)
+
+
+def cmd_publish(args):
+    from .replication import publish
+    from .store import PointInTimeStore
+    from .tasks import load_tasks
+    regression, tough = (DATA_DIR / n for n in ("regression.json", "regression_tough.json"))
+    if not tough.exists():
+        raise SystemExit("Run `uv run era model` first.")
+    tasks = load_tasks(DATA_DIR / "tasks.jsonl")
+    start = load_models()["gpt_oss"].clean_after
+    eligible = {t.task_id for t in _with_filings([t for t in tasks if t.period_end > start], PointInTimeStore())}
+    m = publish(RESULTS_DIR, tasks, json.loads(regression.read_text()), json.loads(tough.read_text()),
+                eligible, ROOT / "docs", ROOT / "replication", ROOT)
+    print(f"Published {len(m['sha256'])} files to replication/")
+    for name, r in m["runs"].items():
+        print(f"  {name:28} {r['forecasts']:>4} forecasts  ${r['cost_usd']:.2f}")
+    from .replication import RUNS
+    missing = [n for n in RUNS if n not in m["runs"]]
+    if missing:
+        print(f"Not found in results/, so not published: {', '.join(missing)}")
+    print("Next: uv run era rebuild")
+
+
+def cmd_rebuild(args):
+    from .charts import debate_chart
+    from .headlines import differences, to_markdown
+    from .replication import rebuild, verify
+    folder = ROOT / "replication"
+    bad = verify(folder)
+    if bad:
+        raise SystemExit(f"These files don't match the manifest: {', '.join(bad)}")
+    out = json.loads(json.dumps(rebuild(folder, load_models())))
+    saved = folder / "headlines.json"
+    if args.check:
+        diff = differences(json.loads(saved.read_text(encoding="utf-8")), out)
+        if diff:
+            raise SystemExit("The rebuilt results differ from the published ones:\n  " + "\n  ".join(diff[:20]))
+        print("Every headline number was rebuilt from the published forecasts and matches.")
+        return
+    saved.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (folder / "HEADLINES.md").write_text(to_markdown(out), encoding="utf-8", newline="\n")
+    if "4_robustness" in out:
+        (ROOT / "docs" / "debate_by_quarter.svg").write_text(
+            debate_chart(out["4_robustness"]["different_models"]), encoding="utf-8", newline="\n")
+    print(to_markdown(out))
 
 
 def _load_rows(run_dir) -> list[dict]:
@@ -559,14 +675,25 @@ def main(argv=None):
     _add_task_options(pr, 5.0)
     pr.set_defaults(fn=cmd_pairs)
 
-    lk = sub.add_parser("lock", help="freeze live forecasts before results come out")
-    lk.add_argument("name", help="the run's --name")
-    lk.add_argument("--tasks", default=str(DATA_DIR / "upcoming.jsonl"))
-    lk.set_defaults(fn=cmd_lock)
+    lv = sub.add_parser("live", help="forward test: lock forecasts before companies report")
+    lv.add_argument("name", help="a name for the season, such as 2026q4")
+    lv.add_argument("--contact", help="your email, which the SEC asks for")
+    lv.add_argument("--budget", type=float, default=1.0, help="USD cap")
+    lv.add_argument("--workers", type=int, default=4)
+    lv.add_argument("--lock-partial", action="store_true", help="lock even if some firms couldn't be finished")
+    lv.add_argument("--dry-run", action="store_true", help="get everything ready, but ask no AI and lock nothing")
+    lv.set_defaults(fn=cmd_live)
 
-    rs = sub.add_parser("resolve", help="mark locked forecasts once results are out")
-    rs.add_argument("name")
-    rs.set_defaults(fn=cmd_resolve)
+    ls = sub.add_parser("live-score", help="forward test: score every season locked so far")
+    ls.add_argument("--contact", help="your email, which the SEC asks for")
+    ls.set_defaults(fn=cmd_live_score)
+
+    pb = sub.add_parser("publish", help="copy the shareable results into replication/")
+    pb.set_defaults(fn=cmd_publish)
+
+    rb = sub.add_parser("rebuild", help="rebuild every headline table from replication/ (no keys, no downloads)")
+    rb.add_argument("--check", action="store_true", help="only compare with the published numbers")
+    rb.set_defaults(fn=cmd_rebuild)
 
     args = p.parse_args(argv)
     try:

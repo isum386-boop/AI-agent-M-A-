@@ -101,6 +101,14 @@ def walk_forward(tasks: list[Task], features: dict[str, dict], penalty: float,
     return out
 
 
+def forecast_now(published: list[Task], upcoming: list[Task], features: dict[str, dict], penalty: float) -> dict[str, float]:
+    """Fit on every result already published, then forecast quarters nobody has seen yet."""
+    today = min(t.as_of for t in upcoming)
+    train = [t for t in published if t.label is not None and t.reported_on < today]
+    model = Logit(penalty).fit(_matrix(train, features), np.array([t.label for t in train], dtype=float))
+    return {t.task_id: float(p) for t, p in zip(upcoming, model.predict(_matrix(upcoming, features)))}
+
+
 def effects(tasks: list[Task], features: dict[str, dict], penalty: float, plan: Plan) -> list[dict]:
     """What a one-standard-deviation rise in each feature does to the forecast, in percentage
     points, holding the others fixed. Intervals are clustered by firm and quarter."""
@@ -112,12 +120,14 @@ def effects(tasks: list[Task], features: dict[str, dict], penalty: float, plan: 
     influence = (d * (y - p)[:, None]) @ np.linalg.inv(m.hessian)  # each task's pull on each weight
     slope = float(np.mean(p * (1 - p)))
     firms, quarters = [t.ticker for t in tasks], [quarter_of(t.period_end) for t in tasks]
-    crit = t_critical(min(len(set(firms)), len(set(quarters))) - 1)
+    groups = [g for g in (firms, quarters) if len(set(g)) > 1]  # one quarter alone has no spread to measure
+    crit = t_critical(min(len(set(g)) for g in groups) - 1)
     out = []
     for j, name in enumerate(plan.features, start=1):
         u = influence[:, j].tolist()
-        v_f, v_q = _cluster_variance(u, firms), _cluster_variance(u, quarters)
-        se = math.sqrt(max(v_f + v_q - _cluster_variance(u, list(range(len(u)))), v_f, v_q))
+        v = [_cluster_variance(u, g) for g in groups]
+        both = sum(v) - _cluster_variance(u, list(range(len(u)))) if len(v) == 2 else 0.0
+        se = math.sqrt(max(both, *v))
         b = float(m.beta[j])
         out.append({"feature": name, "points": round(100 * slope * b, 1),
                     "ci95": [round(100 * slope * (b - crit * se), 1), round(100 * slope * (b + crit * se), 1)],

@@ -62,7 +62,10 @@ def run_all(tasks, team, rounds, llm, store, histories, results: Path, name: str
 
 
 def summarise(results: Path, name: str, regression: dict[str, float] | None) -> dict:
-    rows = {arm: rows_of(results / f"{name}-{arm}") for arm in ARMS}
+    return summarise_rows({arm: rows_of(results / f"{name}-{arm}") for arm in ARMS}, regression)
+
+
+def summarise_rows(rows: dict[str, list[dict]], regression: dict[str, float] | None) -> dict:
     out = two_by_two(rows["same-debate"], rows["diverse-debate"], rows["same-reflect"], rows["diverse-reflect"])
     if out["n_tasks"] < 2:
         raise ValueError(f"Only {out['n_tasks']} tasks finished in all four runs, so there is nothing to compare yet.")

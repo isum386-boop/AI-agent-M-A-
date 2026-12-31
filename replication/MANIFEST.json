@@ -1,0 +1,20 @@
+{
+  "published_at": "2026-12-31T13:07:22+00:00",
+  "code_commit": "cefb9a5771e8cc9acc40fcca7dbcd60387a95399",
+  "python": "3.13.18",
+  "packages": {
+    "litellm": "1.115.0",
+    "numpy": "2.5.5",
+    "beautifulsoup4": "4.15.0",
+    "lxml": "6.2.1"
+  },
+  "not_included": {
+    "I/B/E/S estimates, and which firms beat them": "licensed through WRDS; averages only",
+    "the models' written reasoning and the filings they read": "large; filings are free from the SEC with `era download`"
+  },
+  "runs": {},
+  "sha256": {
+    "aggregates/analysts-regression.json": "2733e7e014d96b14234816b479ac345e7211f86cf710296ca41d73be5a51eecd",
+    "tasks.csv": "cbc5cb77723962f4d2563ee3d418f4fdcac1d94d94930d3915175cac909ffa2c"
+  }
+}

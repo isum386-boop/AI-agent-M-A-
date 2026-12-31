@@ -1,26 +1,45 @@
 # Do AI models forecast company earnings better together?
 
-[![tests](https://github.com/isum386-boop/AI-agent-M-A-/actions/workflows/tests.yml/badge.svg)](https://github.com/isum386-boop/AI-agent-M-A-/actions/workflows/tests.yml)
+[![tests](https://github.com/isum386-boop/AI-agent-equity/actions/workflows/tests.yml/badge.svg)](https://github.com/isum386-boop/AI-agent-equity/actions/workflows/tests.yml)
 
-This project tests what AI adds to earnings forecasting. It starts with a simple regression, then asks
-whether AI models that read the filings can beat it, and whether they do better by debating.
-Everything is tested on 50 large US companies, using only what was public before each quarter ended.
+Testing whether AI reads SEC filings well enough to improve earnings forecasts, for 50 large US companies.
+Every forecast uses only what was public before the quarter ended.
 
-## Short answers
+## Two different questions
 
-| Question | Answer |
-|---|---|
-| Can a simple regression forecast earnings? | **Yes, modestly.** It beats rules of thumb at predicting who beats last year, and who beats analysts |
-| Do AI models forecast better together? | **No clear benefit.** Debating was no better than taking a second look alone |
-| Does it help if the models are different? | **No clear sign of it.** They share many of the same blind spots |
-| Does AI know something the regression doesn't? | **About beating last year, yes. About beating analysts, no clear sign** |
-| Is it reading the filings, or doing arithmetic? | **Both.** Even with every number removed, the words of the filings carry information the regression misses |
+The results below look contradictory unless you know which one is being asked:
+
+| | **EPS against last year** | **EPS against analysts** |
+|---|---|---|
+| Question | Will earnings per share beat the same quarter a year ago? | Will it beat what Wall Street analysts expect? |
+| Already allows for public news? | No. The target is an old number | Yes. Analysts have read the same filings |
+| How often the answer is yes | 63% | 80% |
+| Results | 1, 4, 5 and 6 | 2 and 3 |
+
+## Results at a glance
+
+| | Target | Finding |
+|---|---|---|
+| 1 | Last year | A simple regression beats rules of thumb |
+| 2 | Analysts | So does a regression here, but sales growth stops helping |
+| 3 | Analysts | An AI reading the filings **added nothing clear** |
+| 4 | Last year | AI models that debated did **no better** than ones that took a second look alone |
+| 5 | Last year | AI **knew something the regression didn't**, though it wasn't clearly the better forecaster |
+| 6 | Last year | With every number removed, the **words** of the filings still carried information |
+
+**In short:** AI got something useful out of filings when the target was last year's number, and nothing clear
+when the target already reflected analysts' reading of them.
+
+**Check it yourself, free, without an AI key:** `uv run era rebuild` remakes every table from the published forecasts.
+[Headline tables](replication/HEADLINES.md) · [Forecasts](replication/forecasts) ·
+[Manifest: models, settings, costs](replication/MANIFEST.json) · [Forward test plan](forecasts/PLAN.md)
+<!-- pending -->*(The AI forecast files for results 3 to 6 are being uploaded.)*
 
 Scores are **Brier scores**: the average squared gap between the forecast probability and what
 happened. Lower is better, and a coin flip scores 0.250. Brackets show 95% intervals, clustered by
 firm and by quarter.
 
-## 1. A simple regression beats the rules of thumb
+## 1. Against last year: a simple regression beats the rules of thumb
 
 A logistic regression on seven numbers from past filings forecast whether EPS would beat the same
 quarter last year, for **1,716 results from 2018 to 2026**.
@@ -40,9 +59,9 @@ said 85% on average, and EPS rose 85% of the time.
 ![Brier score by year, regression against the simple rule](docs/by_year.svg)
 
 Predictors and settings were chosen on data up to 2017 and
-[committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/0245dea) before the 2018–2026 test.
+[committed](https://github.com/isum386-boop/AI-agent-equity/commit/0245dea) before the 2018–2026 test.
 
-## 2. Beating analysts is predictable too, but by different things
+## 2. Against analysts: predictable too, but by different things
 
 The same kind of regression, on I/B/E/S estimates, forecast who would beat the median analyst
 estimate, for **1,745 results from 2018 to 2026**. Firms beat it 80% of the time.
@@ -68,10 +87,10 @@ persistence by 0.014 (0.007 to 0.020). Its value is in its probabilities: it is 
 - **It is a little too cautious at the top.** In its two most confident fifths it said 85% and 88%;
   firms beat 92% of the time in both.
 
-The design was [committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/99b7b63) before any
+The design was [committed](https://github.com/isum386-boop/AI-agent-equity/commit/99b7b63) before any
 I/B/E/S data had been seen.
 
-## 3. At beating analysts, one AI model added nothing clear
+## 3. Against analysts: one AI model added nothing clear
 
 gpt-oss-120b read the public filings behind **415 results** from after its training ended. It was
 asked whether each firm would beat analysts, without being told their estimate.
@@ -90,7 +109,7 @@ asked whether each firm would beat analysts, without being told their estimate.
 - **Holding the regression fixed, it added 3 points (−1 to 7)**, which could be nothing. Telling it
   the base rate, a second attempt on the same results, didn't change that (3 points, −1 to 6).
 
-## 4. Debate gave no clear benefit
+## 4. Against last year: debate gave no clear benefit
 
 Two teams of four forecast whether EPS would beat last year, for **240 results none of the models can
 have seen**. Each team answered alone, then either took a **second look** (seeing nobody else's
@@ -116,7 +135,7 @@ flowchart LR
 | Among copies of one model | −0.001 (−0.015 to 0.013) |
 | Extra benefit from being different (**second question**) | −0.003 (−0.018 to 0.013) |
 
-- **By the [rule fixed beforehand](https://github.com/isum386-boop/AI-agent-M-A-/commit/7a589b9), the
+- **By the [rule fixed beforehand](https://github.com/isum386-boop/AI-agent-equity/commit/7a589b9), the
   answer to both questions is no:** neither interval is wholly below zero.
 - **That isn't proof of no effect.** The test would usually only reveal an effect of 0.019 or more.
 - **A 40-task pilot made debate look nearly three times better than it was.** Those tasks are
@@ -138,7 +157,7 @@ to 0.66, where 0 is unrelated and 1 is identical). Two models were both wrong 16
 time; unrelated mistakes would give 6% to 8%. **Sharing a country made no clear difference** (0.03 more
 overlap, −0.05 to 0.11).
 
-## 5. At beating last year, AI knew something the regression didn't
+## 5. Against last year: AI knew something the regression didn't
 
 On the same 240 results, the four different models after debate:
 
@@ -151,7 +170,7 @@ On the same 240 results, the four different models after debate:
 
 The **tougher regression** is a fairness check. The AI's prompt shows recent EPS next to the figure to
 beat, and the original predictors never compared the two. Adding that one number, chosen on data up
-to 2017 and [committed](https://github.com/isum386-boop/AI-agent-M-A-/commit/db4092c) before being
+to 2017 and [committed](https://github.com/isum386-boop/AI-agent-equity/commit/db4092c) before being
 tried on later years, improved the regression from 0.203 to 0.190 on all 1,716 results.
 
 - **The AI still added information.** Between two firms the tougher regression rated equally, the one
@@ -162,7 +181,7 @@ tried on later years, improved the regression from 0.203 to 0.190 on all 1,716 r
   checks it on earlier quarters that hadn't been used. Four copies of gpt-oss answering alone (0.168)
   weren't clearly better than even the original regression (by 0.025, −0.012 to 0.061).
 
-## 6. The AI is reading, not just doing arithmetic
+## 6. Against last year: the AI is reading, not just doing arithmetic
 
 gpt-oss answered the same question, will EPS beat last year, from three versions of the evidence, for
 **399 results over 11 quarters** from after its training ended.
@@ -178,7 +197,7 @@ gpt-oss answered the same question, will EPS beat last year, from three versions
 In "words only", *sales rose 12% to $4.1 billion* becomes *sales rose [number] to [number] billion*.
 
 Both questions were
-[fixed beforehand](https://github.com/isum386-boop/AI-agent-M-A-/commit/7117d10), and both answers are
+[fixed beforehand](https://github.com/isum386-boop/AI-agent-equity/commit/7117d10), and both answers are
 **yes**:
 
 1. **Do words alone tell us something the numbers don't? Yes.** Between two firms the tougher
@@ -194,6 +213,19 @@ Both questions were
   information to combine with one.
 - **It doesn't say which words matter**, and it is one model with one prompt.
 - The run covers 399 of about 426 available results; the rest weren't finished in all three versions.
+
+## How much hangs on a few quarters?
+
+Results 4 to 6 rest on seven to eleven quarters. [The headline tables](replication/HEADLINES.md) show each
+estimate again with the 40-task pilot left out, with one quarter left out at a time, and quarter by
+quarter. They also compare the cases missing from the first version of result 6 with the 399 included.
+
+## Next: a forward test
+
+Every result so far looks back. `era live` locks three forecasts for the same firms on the same day,
+**before** they report: the tougher regression, the AI, and a plain average of the two. The question is
+the practical one: does adding AI improve the probabilities you would actually publish?
+[The plan](forecasts/PLAN.md) was written before any forecast was made.
 
 ## Keeping it honest
 
@@ -215,8 +247,7 @@ found nothing. A repeat with a stronger commercial model (GPT-4.1) was planned b
 - **Eleven quarters of AI results** at beating last year, and ten at beating analysts. A different
   stretch of the economy could look different.
 - **Older, open-weight AI models.** Newer ones have too few results they can't have seen. The code
-  can also run a newer line-up (Claude, Qwen-Max and others) and lock live forecasts before results
-  come out, but neither has been done.
+  can also run a newer line-up (Claude, Qwen-Max and others), but that hasn't been done.
 - **50 of today's large companies**, so firms that shrank or failed are missing, and EPS rises more
   often than it would for a typical firm.
 - **One prompt.** Different wording could make models more or less willing to change their minds.
@@ -225,10 +256,23 @@ found nothing. A repeat with a stronger commercial model (GPT-4.1) was planned b
 - **Two definitions of EPS.** Analysts forecast "street" EPS, which leaves out one-off items; results
   1, 4 and 5 use the official GAAP figure.
 
-## Run it yourself
+## Technical setup
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/). The regression is free and takes a
-few minutes:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then clone this repository.
+
+### Rebuild the published results
+Free, offline, a few seconds. It checks every file against the manifest first:
+
+```bash
+uv run era rebuild
+```
+
+[`replication/`](replication) holds every probability each AI model gave, the regressions' forecasts, and the
+settings, hosts, dates and costs of each run. I/B/E/S data is licensed, so results 2 and 3 are
+published as averages, and the AI's answers about analysts come without the outcomes.
+
+### Refit the regression from SEC data
+Free, a few minutes:
 
 ```bash
 uv run era download --facts-only --contact your@email
@@ -240,7 +284,7 @@ uv run era tasks
 uv run era model
 ```
 
-### The AI experiments
+### Rerun the AI experiments
 Copy `.env.example` to `.env`, add an [OpenRouter](https://openrouter.ai) key, and download the filings
 (about 10 minutes per year):
 
@@ -270,6 +314,16 @@ uv run era reading --dry-run
 ```
 ```bash
 uv run era reading
+```
+
+### The forward test
+Costs about $0.15 a season. Run it after a quarter ends and before companies report:
+
+```bash
+uv run era live 2026q4 --contact your@email
+```
+```bash
+uv run era live-score --contact your@email
 ```
 
 ### Beating analysts (needs WRDS)
@@ -335,5 +389,7 @@ src/era/charts.py      the charts
 src/era/stats.py       clustered standard errors
 src/era/scoring.py     baselines, skill, memorisation, debate analysis, the 2x2
 src/era/diversity.py   shared blind spots; pairwise debates; line-up check
-src/era/live.py        lock forecasts, then mark them
+src/era/live.py        the forward test: lock forecasts, then score them
+src/era/replication.py publish the forecasts, and rebuild the results from them
+src/era/robustness.py  leave out the pilot, or one quarter at a time
 ```

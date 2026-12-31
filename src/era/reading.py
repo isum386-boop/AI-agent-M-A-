@@ -62,14 +62,19 @@ def run_all(tasks, members, llm, store, histories, results: Path, name: str, wor
 
 
 def summarise(results: Path, name: str, tasks: list[Task], tough: dict[str, float]) -> dict:
-    found = {v: {r["task_id"]: r for r in rows_of(results, name, v) if r["p"] is not None} for v in VIEWS}
+    return summarise_rows({v: rows_of(results, name, v) for v in VIEWS}, tasks, tough,
+                          baselines(tasks)["recent_base_rate"])
+
+
+def summarise_rows(rows: dict[str, list[dict]], tasks: list[Task], tough: dict[str, float],
+                   past: dict[str, float]) -> dict:
+    found = {v: {r["task_id"]: r for r in rows[v] if r["p"] is not None} for v in VIEWS}
     ids = set.intersection(*(set(f) for f in found.values())) & set(tough)
     chosen = sorted((t for t in tasks if t.task_id in ids and t.label is not None), key=lambda t: t.task_id)
     if len(chosen) < 30:
         raise ValueError(f"Only {len(chosen)} tasks are finished in all three versions. At least 30 are needed.")
     ys = [t.label for t in chosen]
     clusters = clusters_of([found["words"][t.task_id] for t in chosen])
-    past = baselines(tasks)["recent_base_rate"]
     ps = {v: [found[v][t.task_id]["p"] for t in chosen] for v in VIEWS}
     ps |= {"tougher regression": [tough[t.task_id] for t in chosen],
            "past share of rises": [past[t.task_id] for t in chosen]}
