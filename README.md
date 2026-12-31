@@ -184,15 +184,15 @@ tried on later years, improved the regression from 0.203 to 0.190 on all 1,716 r
 ## 6. Against last year: the AI is reading, not just doing arithmetic
 
 gpt-oss answered the same question, will EPS beat last year, from three versions of the evidence, for
-**399 results over 11 quarters** from after its training ended.
+**426 results over 11 quarters** from after its training ended.
 
 | What the AI saw | Brier | Ranking |
 |---|---|---|
-| **Everything** | **0.165** | **0.82** |
+| **Everything** | **0.169** | **0.81** |
 | Numbers only: past EPS, no filings | 0.185 | 0.78 |
-| Words only: the filings with every digit and table removed, and no EPS | 0.200 | 0.71 |
-| *Tougher regression, for comparison* | *0.179* | *0.81* |
-| *Past share of rises, for comparison* | *0.235* | *0.48* |
+| Words only: the filings with every digit and table removed, and no EPS | 0.201 | 0.72 |
+| *Tougher regression, for comparison* | *0.181* | *0.81* |
+| *Past share of rises, for comparison* | *0.237* | *0.48* |
 
 In "words only", *sales rose 12% to $4.1 billion* becomes *sales rose [number] to [number] billion*.
 
@@ -202,23 +202,24 @@ Both questions were
 
 1. **Do words alone tell us something the numbers don't? Yes.** Between two firms the tougher
    regression rated equally, the one whose words the AI rated one standard deviation higher was
-   **9 points** more likely to see EPS rise (3 to 14).
+   **9 points** more likely to see EPS rise (4 to 15).
 2. **Do the filings make the AI's forecasts better? Yes.** Adding them to the numbers improved its
-   score by 0.019 (0.003 to 0.036).
+   score by 0.016 (0.001 to 0.031). That interval only just excludes zero.
 
 - **Words alone are the weakest version.** They add to the numbers; they don't replace them.
-- **Result 5 held up on new data.** On 174 results from quarters not used before, the AI with everything
-  added 17 points to the tougher regression (5 to 29). This was a check, not a planned question.
+- **Result 5 held up on new data.** On 186 results from quarters not used before, the AI with everything
+  added 16 points to the tougher regression (4 to 27). This was a check, not a planned question.
 - **It still isn't clearly a better forecaster than the regression on its own.** What it offers is
   information to combine with one.
 - **It doesn't say which words matter**, and it is one model with one prompt.
-- The run covers 399 of about 426 available results; the rest weren't finished in all three versions.
+- **Every available case is included.** An earlier version of this page reported the first 399 to be
+  finished; the last 27 left both answers unchanged.
 
 ## How much hangs on a few quarters?
 
 Results 4 to 6 rest on seven to eleven quarters. [The headline tables](replication/HEADLINES.md) show each
 estimate again with the 40-task pilot left out, with one quarter left out at a time, and quarter by
-quarter. They also compare the cases missing from the first version of result 6 with the 399 included.
+quarter. They also compare the 27 cases finished last for result 6 with the first 399.
 
 ## Next: a forward test
 
